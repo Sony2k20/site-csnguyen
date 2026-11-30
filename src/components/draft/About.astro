@@ -1,0 +1,34 @@
+---
+import { Image } from 'astro:assets';
+import { getRelativeLocaleUrl } from 'astro:i18n';
+import photo from '../../assets/about-kyoto.jpg';
+import { t, type Locale } from '../../i18n/ui';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const dict = t(locale);
+---
+
+<section class="about" id="about" aria-labelledby="about-h">
+  <div class="wrap about__inner">
+    <figure class="about__photo" data-develop>
+      <Image
+        src={photo}
+        alt={dict.about.photoAlt}
+        widths={[480, 800, 1200]}
+        sizes="(min-width: 900px) 42vw, 92vw"
+      />
+    </figure>
+    <div class="about__text">
+      <h2 class="label mono" id="about-h"><span class="label__index">04</span>{dict.about.heading}</h2>
+      <p class="about__lead">{dict.about.text}</p>
+      <a class="link-arrow" href={getRelativeLocaleUrl(locale, dict.about.pathSegment)}>
+        {dict.about.more}
+        <svg class="m-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"></path></svg>
+      </a>
+    </div>
+  </div>
+</section>

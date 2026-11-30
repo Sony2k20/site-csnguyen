@@ -7,15 +7,16 @@ interface Props {
   locale: Locale;
   title?: string;
   description?: string;
+  theme?: string;
 }
 
-const { locale, title, description } = Astro.props;
+const { locale, title, description, theme } = Astro.props;
 const dict = t(locale);
 const canonical = new URL(Astro.url.pathname, Astro.site);
 ---
 
 <!doctype html>
-<html lang={locale}>
+<html lang={locale} data-theme={theme}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />

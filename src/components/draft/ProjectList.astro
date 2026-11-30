@@ -1,0 +1,47 @@
+---
+import { getRelativeLocaleUrl } from 'astro:i18n';
+import { t, type Locale } from '../../i18n/ui';
+import { getFeaturedProjects } from '../../lib/projects';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const dict = t(locale);
+const projects = await getFeaturedProjects(locale);
+---
+
+<section class="projects" id="projects" aria-labelledby="projects-h">
+  <div class="wrap">
+    <header class="section-head">
+      <h2 class="label mono" id="projects-h"><span class="label__index">03</span>{dict.projects.heading}</h2>
+      <p class="section-head__intro">{dict.projects.intro}</p>
+    </header>
+    <ul class="projects__list">
+      {
+        projects.map((p, i) => (
+          <li>
+            <a class="project" href={getRelativeLocaleUrl(locale, `${dict.projects.pathSegment}/${p.slug}`)}>
+              <span class="project__index mono">{String(i + 1).padStart(2, '0')}</span>
+              <span class="project__body">
+                <span class="project__title display">{p.data.title}</span>
+                <span class="project__summary">{p.data.summary}</span>
+              </span>
+              <span class="project__meta mono">
+                <span>{p.data.kind === 'client' ? dict.projects.client : dict.projects.side}</span>
+                {p.data.industry && <span>{p.data.industry}</span>}
+                <span>{p.data.year}</span>
+              </span>
+              <span class="project__go" aria-hidden="true">
+                <svg class="m-arrow" viewBox="0 0 24 24">
+                  <path d="M4 12h15M13 6l6 6-6 6" />
+                </svg>
+              </span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>

@@ -1,0 +1,38 @@
+/* Entwurf B: dunkles Intro, helle Abschnitte, schmale Grotesk (Big Shoulders Display), Kugelschreiberblau. */
+html[data-theme='b'] {
+  --bg: #f2ede3;
+  --surface: #e8e2d5;
+  --ink: #171614;
+  --muted: #6b665d;
+  --line: rgba(23, 22, 20, 0.13);
+  --line-strong: rgba(23, 22, 20, 0.3);
+  --accent: #2440d6;
+  --accent-ink: #f2ede3;
+  --scribble: #2440d6;
+
+  --dark-bg: #171614;
+  --dark-surface: #22201d;
+  --dark-ink: #f2ede3;
+  --dark-muted: #9c968b;
+  --dark-line: rgba(242, 237, 227, 0.13);
+  --dark-line-strong: rgba(242, 237, 227, 0.28);
+  --dark-accent: #8ea0ff;
+  --dark-accent-ink: #171614;
+  --dark-scribble: #8ea0ff;
+
+  --font-display: 'Big Shoulders Display Variable', 'Arial Narrow', sans-serif;
+  --display-weight: 800;
+  --display-case: uppercase;
+  --display-track: 0;
+  --display-leading: 0.9;
+
+  --name-em: 6.52;
+  --name-em-stacked: 3.66;
+  --fs-statement: clamp(2.5rem, 1.2rem + 4.4vw, 5.8rem);
+  --statement-measure: 25ch;
+  --fs-title: clamp(2.2rem, 1.4rem + 2.9vw, 4.3rem);
+  --fs-contact: clamp(3.8rem, 1rem + 10.5vw, 13.5rem);
+
+  --grain-opacity: 0.1;
+  color-scheme: light;
+}

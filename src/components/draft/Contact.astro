@@ -1,0 +1,47 @@
+---
+import { getRelativeLocaleUrl } from 'astro:i18n';
+import LanguageToggle from '../LanguageToggle.astro';
+import Scribble from './Scribble.astro';
+import { contactEmail, socialLinks, t, type Locale } from '../../i18n/ui';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const dict = t(locale);
+---
+
+<section class="contact band-dark" id="contact" aria-labelledby="contact-h">
+  <div class="wrap contact__inner">
+    <p class="label mono"><span class="label__index">05</span>{dict.nav.contact}</p>
+    <h2 class="contact__heading display" id="contact-h">{dict.contact.heading}</h2>
+    <div class="contact__reach">
+      <Scribble variant="arrow" class="contact__arrow" />
+      <p class="contact__text">{dict.contact.text}</p>
+      <a class="contact__email" href={`mailto:${contactEmail}`} aria-label={dict.contact.emailLabel}>{contactEmail}</a>
+    </div>
+    <div class="contact__social">
+      <span class="mono contact__social-label">{dict.contact.elsewhere}</span>
+      <ul>
+        {
+          socialLinks.map((s) => (
+            <li>
+              <a class="nav-link" href={s.href} rel="me noopener" target="_blank">
+                {s.label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </div>
+  <footer class="site-footer">
+    <div class="wrap site-footer__inner mono">
+      <span>© 2026 Cong Son Nguyen</span>
+      <a class="nav-link" href={getRelativeLocaleUrl(locale, dict.footer.imprintPath)}>{dict.footer.imprint}</a>
+      <a class="nav-link" href={getRelativeLocaleUrl(locale, dict.footer.privacyPath)}>{dict.footer.privacy}</a>
+      <LanguageToggle locale={locale} class="site-footer__lang" />
+    </div>
+  </footer>
+</section>
