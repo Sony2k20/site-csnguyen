@@ -1,0 +1,172 @@
+---
+// Ladebildschirm: das CS-Emblem als haarfeine Kontur auf dunklem Grund. Die Kontur
+// leuchtet im Takt auf, ein weicher rosa-lila Lichtfleck wandert schräg durch sie
+// hindurch. Ist die Seite geladen, blendet erst das Emblem aus, dann die Fläche.
+//
+// Läuft einmal pro Browser-Sitzung. Mit ?intro in der URL läuft es immer.
+// Bei „Bewegung reduzieren“ und ohne JavaScript entfällt es.
+import { monoOutlineSvg } from '../lib/monogram';
+
+const outline = (color: string) => `url("data:image/svg+xml,${encodeURIComponent(monoOutlineSvg(color))}")`;
+
+const style = `--cs-outline: ${outline('#212020')}; --cs-outline-mask: ${outline('#fff')}`;
+---
+
+<script is:inline>
+  (function () {
+    var d = document.documentElement;
+    try {
+      var forced = /[?&]intro\b/.test(location.search);
+      var seen = sessionStorage.getItem('cs-intro-seen');
+      var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      d.classList.add(!forced && (seen || reduced) ? 'cs-intro-skip' : 'cs-intro-running');
+    } catch (e) {
+      d.classList.add('cs-intro-skip');
+    }
+  })();
+</script>
+
+<div class="cs-loader" data-cs-loader aria-hidden="true" style={style}>
+  <div class="cs-loader__logo" data-cs-loader-logo>
+    <div class="cs-loader__glow"></div>
+    <div class="cs-loader__line"></div>
+  </div>
+</div>
+
+<style is:global>
+  .cs-loader {
+    display: none;
+  }
+
+  .cs-intro-running {
+    overflow: hidden;
+  }
+
+  .cs-intro-running .cs-loader {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(189deg, #1f1f38 0.55%, #18182d 30.38%, #111222 65.19%, #0c0d1b 100%);
+  }
+
+  .cs-loader__logo {
+    position: relative;
+    width: clamp(140px, 9vw, 200px);
+    aspect-ratio: 1;
+  }
+
+  /* Dunkle Kontur mit lila Schein, pulsiert. */
+  .cs-loader__glow {
+    position: absolute;
+    inset: 0;
+    background: var(--cs-outline) center / contain no-repeat;
+    filter: drop-shadow(0 0 6px #38365d);
+    animation: cs-loader-glow 2.15s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite both;
+  }
+
+  /* Die Kontur selbst, durch die der Lichtfleck wandert. */
+  .cs-loader__line {
+    position: absolute;
+    inset: 0;
+    isolation: isolate;
+    background: #1f1f38;
+    -webkit-mask: var(--cs-outline-mask) center / contain no-repeat;
+    mask: var(--cs-outline-mask) center / contain no-repeat;
+    animation: cs-loader-tone 2.15s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite both;
+  }
+
+  .cs-loader__line::after {
+    content: '';
+    position: absolute;
+    top: -40%;
+    left: -40%;
+    z-index: -1;
+    width: 25%;
+    height: 60%;
+    background: linear-gradient(232deg, #ffb2c6 20%, #988bd0 70%);
+    filter: blur(5px);
+    transform: skew(-45deg, 45deg);
+    animation: cs-loader-sweep 2.15s cubic-bezier(0.77, 0, 0.175, 1) infinite both;
+  }
+
+  @keyframes cs-loader-glow {
+    0%,
+    22% {
+      opacity: 0.2;
+    }
+    42% {
+      opacity: 1;
+    }
+    92%,
+    100% {
+      opacity: 0.2;
+    }
+  }
+
+  @keyframes cs-loader-tone {
+    0%,
+    22% {
+      background: #1f1f38;
+    }
+    42% {
+      background: #38365d;
+    }
+    92%,
+    100% {
+      background: #1f1f38;
+    }
+  }
+
+  @keyframes cs-loader-sweep {
+    0% {
+      top: -40%;
+      left: -40%;
+    }
+    92%,
+    100% {
+      top: 80%;
+      left: 105%;
+    }
+  }
+</style>
+
+<script>
+  const root = document.documentElement;
+  const loader = document.querySelector<HTMLElement>('[data-cs-loader]');
+  const logo = document.querySelector<HTMLElement>('[data-cs-loader-logo]');
+
+  if (loader && logo && root.classList.contains('cs-intro-running')) {
+    const ease = 'cubic-bezier(0.455, 0.03, 0.515, 0.955)';
+    const pageLoaded = new Promise<void>((resolve) => {
+      if (document.readyState === 'complete') resolve();
+      else window.addEventListener('load', () => resolve(), { once: true });
+    });
+    // Mindestens knapp ein Takt, gemessen ab Beginn des Seitenaufrufs.
+    const minShown = new Promise<void>((resolve) => setTimeout(resolve, Math.max(0, 1950 - performance.now())));
+
+    const finish = () => {
+      try {
+        sessionStorage.setItem('cs-intro-seen', '1');
+      } catch {}
+      root.classList.remove('cs-intro-running');
+      loader.remove();
+    };
+
+    Promise.all([pageLoaded, minShown]).then(() => {
+      logo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900, easing: ease, fill: 'forwards' });
+      const fade = loader.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 1200,
+        delay: 1030,
+        easing: 'ease-in-out',
+        fill: 'forwards',
+      });
+      fade.finished.then(finish, finish);
+    });
+
+    // Notbremse, falls „load“ nie kommt.
+    setTimeout(finish, 10000);
+  }
+</script>

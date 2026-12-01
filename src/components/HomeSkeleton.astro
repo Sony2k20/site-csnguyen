@@ -4,6 +4,8 @@
 import { Image } from 'astro:assets';
 import portrait from '../assets/portrait.jpeg';
 import LanguageToggle from './LanguageToggle.astro';
+import CsMark from './CsMark.astro';
+import Intro from './Intro.astro';
 import { t, type FocusAreaId, type Locale } from '../i18n/ui';
 import { getFeaturedProjects } from '../lib/projects';
 
@@ -17,7 +19,12 @@ const projects = await getFeaturedProjects(locale);
 const focusAreaIds = Object.keys(dict.focusAreas.items) as FocusAreaId[];
 ---
 
-<header>
+<Intro locale={locale} />
+
+<header class="site-header">
+  <a class="site-mark" href={locale === 'de' ? '/' : '/en/'} aria-label="Cong Son Nguyen">
+    <CsMark />
+  </a>
   <strong>Cong Son Nguyen</strong>
   <LanguageToggle locale={locale} />
 </header>
@@ -70,3 +77,17 @@ const focusAreaIds = Object.keys(dict.focusAreas.items) as FocusAreaId[];
     <p>{dict.contact.text}</p>
   </section>
 </main>
+
+<style>
+  .site-header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1.25rem 1.5rem;
+  }
+
+  .site-mark {
+    display: block;
+    line-height: 0;
+  }
+</style>

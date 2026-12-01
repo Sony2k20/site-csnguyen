@@ -1,0 +1,43 @@
+---
+// Das CS-Emblem als kleines Logo, z. B. im Header.
+import { MONO_GRADIENT, MONO_STROKES, MONO_VIEWBOX } from '../lib/monogram';
+
+interface Props {
+  class?: string;
+  /** Eindeutige Id für den Verlauf, falls das Logo mehrfach auf der Seite steht. */
+  id?: string;
+  /**
+   * Faktor für die Strichstärke. Klein dargestellt verschwinden die haarfeinen
+   * Ringe sonst, deshalb sind sie im Header etwas kräftiger.
+   */
+  weight?: number;
+}
+
+const { class: className, id = 'cs-mark', weight = 1.5 } = Astro.props;
+const gradientId = `${id}-gradient`;
+---
+
+<svg
+  class:list={['cs-mark', className]}
+  viewBox={`0 0 ${MONO_VIEWBOX.width} ${MONO_VIEWBOX.height}`}
+  aria-hidden="true"
+  focusable="false"
+>
+  <defs>
+    <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2={MONO_VIEWBOX.height} gradientUnits="userSpaceOnUse">
+      {MONO_GRADIENT.map((s) => <stop offset={s.offset} stop-color={s.color} />)}
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke={`url(#${gradientId})`} stroke-linecap="square" stroke-linejoin="round">
+    {MONO_STROKES.map((s) => <path d={s.d} stroke-width={s.w * weight} />)}
+  </g>
+</svg>
+
+<style>
+  .cs-mark {
+    display: block;
+    height: 2.75rem;
+    width: auto;
+    overflow: visible;
+  }
+</style>
