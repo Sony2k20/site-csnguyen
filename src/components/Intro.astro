@@ -7,7 +7,7 @@
 // Browser einen Frame gezeichnet hat. Sonst läuft sie in Firefox schon, bevor
 // etwas zu sehen ist, und man steigt mitten im Takt ein.
 //
-// Läuft einmal pro Browser-Sitzung. Mit ?intro in der URL läuft es immer.
+// Läuft bei jedem Aufruf der Startseite.
 // Bei „Bewegung reduzieren“ und ohne JavaScript entfällt es.
 import { monoOutlineSvg } from '../lib/monogram';
 
@@ -19,10 +19,8 @@ const outline = `url("data:image/svg+xml,${encodeURIComponent(monoOutlineSvg('#2
   (function () {
     var d = document.documentElement;
     try {
-      var forced = /[?&]intro\b/.test(location.search);
-      var seen = sessionStorage.getItem('cs-intro-seen');
       var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      d.classList.add(!forced && (seen || reduced) ? 'cs-intro-skip' : 'cs-intro-running');
+      d.classList.add(reduced ? 'cs-intro-skip' : 'cs-intro-running');
     } catch (e) {
       d.classList.add('cs-intro-skip');
     }
@@ -202,9 +200,6 @@ const outline = `url("data:image/svg+xml,${encodeURIComponent(monoOutlineSvg('#2
     const minShown = animationStarted.then(() => wait(1950));
 
     const finish = () => {
-      try {
-        sessionStorage.setItem('cs-intro-seen', '1');
-      } catch {}
       root.classList.remove('cs-intro-running');
       loader.remove();
     };
