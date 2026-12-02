@@ -1,0 +1,415 @@
+---
+// Entwürfe: der Ladebildschirm mit gefülltem CS-Zeichen statt haarfeiner Kontur.
+// Fünf Varianten nebeneinander, jede läuft in Schleife. Nur zum Vergleichen,
+// wird nicht verlinkt und nicht indexiert.
+import { monoMarkSvg, monoSolidSvg, MONO_GRADIENT } from '../../lib/monogram';
+
+const uri = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+const solid = uri(monoSolidSvg('#fff'));
+const solidGlow = uri(monoSolidSvg('#38365d'));
+const solidHalo = uri(monoSolidSvg('#e46fb0'));
+const solidC = uri(monoSolidSvg('#fff', { part: 'c' }));
+const solidS = uri(monoSolidSvg('#fff', { part: 's' }));
+const mark = monoMarkSvg('cs-v3', 1);
+const sunset = `linear-gradient(180deg, ${MONO_GRADIENT.map((s) => `${s.color} ${Math.round(s.offset * 100)}%`).join(', ')})`;
+
+const variants = [
+  { id: 'glut', name: '1 · Glut', text: 'Wie der jetzige Loader, nur als volle Fläche: dunkles Zeichen, das im Takt aufhellt, der rosa-lila Lichtfleck wandert durch die Fläche.' },
+  { id: 'fuellstand', name: '2 · Füllstand', text: 'Der Sonnenuntergangs-Verlauf steigt von unten im Zeichen auf, wie ein Ladebalken. Oben angekommen leuchtet es kurz.' },
+  { id: 'tiefe', name: '3 · Tiefe', text: 'Das Header-Zeichen mit Verlauf und dunklen Seitenflächen. Ein Glanzstreifen läuft schräg darüber, das Zeichen atmet leicht.' },
+  { id: 'abendrot', name: '4 · Abendrot', text: 'Flach gefüllt, die Farben des Verlaufs ziehen langsam durch das Zeichen. Dahinter pulsiert ein weicher farbiger Schein.' },
+  { id: 'nacheinander', name: '5 · Nacheinander', text: 'Erst taucht das C auf, dann das S, beide steigen leicht nach oben. Kurz stehen, gemeinsam ausblenden, von vorn.' },
+];
+---
+
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Start-Logo gefüllt · Entwürfe</title>
+  </head>
+  <body style={`--solid: ${solid}; --solid-glow: ${solidGlow}; --solid-halo: ${solidHalo}; --solid-c: ${solidC}; --solid-s: ${solidS}; --sunset: ${sunset}`}>
+    <header>
+      <h1>Start-Logo, gefüllt</h1>
+      <p>Fünf Varianten des Ladebildschirms mit ausgefülltem CS-Zeichen. Klick auf eine Kachel zeigt sie im Vollbild.</p>
+      <button type="button" data-restart>Alle neu starten</button>
+    </header>
+
+    <main class="grid" data-grid>
+      {
+        variants.map((v) => (
+          <figure class={`tile v-${v.id}`} tabindex="0" data-tile>
+            <div class="stage">
+              <div class="logo">
+                {v.id === 'glut' && (
+                  <>
+                    <div class="glow" />
+                    <div class="fill" />
+                  </>
+                )}
+                {v.id === 'fuellstand' && (
+                  <>
+                    <div class="base" />
+                    <div class="level" />
+                  </>
+                )}
+                {v.id === 'tiefe' && (
+                  <>
+                    <div class="mark" set:html={mark} />
+                    <div class="shine" />
+                  </>
+                )}
+                {v.id === 'abendrot' && (
+                  <>
+                    <div class="halo" />
+                    <div class="fill" />
+                  </>
+                )}
+                {v.id === 'nacheinander' && (
+                  <>
+                    <div class="letter c" />
+                    <div class="letter s" />
+                  </>
+                )}
+              </div>
+            </div>
+            <figcaption>
+              <strong>{v.name}</strong>
+              <span>{v.text}</span>
+            </figcaption>
+          </figure>
+        ))
+      }
+    </main>
+
+    <script>
+      const grid = document.querySelector<HTMLElement>('[data-grid]')!;
+      const restart = () => {
+        grid.classList.add('paused');
+        void grid.offsetWidth;
+        grid.classList.remove('paused');
+      };
+      document.querySelector('[data-restart]')!.addEventListener('click', restart);
+      document.querySelectorAll<HTMLElement>('[data-tile]').forEach((tile) => {
+        const toggle = () => {
+          const open = !tile.classList.contains('full');
+          document.querySelectorAll('.full').forEach((t) => t.classList.remove('full'));
+          tile.classList.toggle('full', open);
+          restart();
+        };
+        tile.addEventListener('click', toggle);
+        tile.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggle();
+          }
+          if (e.key === 'Escape') tile.classList.remove('full');
+        });
+      });
+    </script>
+
+    <style is:global>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 32px 16px 64px;
+        background: #0a0a14;
+        color: #d9d6ee;
+        font: 15px/1.5 system-ui, sans-serif;
+      }
+
+      header {
+        max-width: 1200px;
+        margin: 0 auto 24px;
+      }
+
+      h1 {
+        margin: 0 0 4px;
+        font-size: 22px;
+        font-weight: 600;
+      }
+
+      header p {
+        margin: 0 0 12px;
+        color: #9a96b8;
+      }
+
+      button {
+        padding: 6px 14px;
+        border: 1px solid #38365d;
+        border-radius: 6px;
+        background: #1f1f38;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+        gap: 16px;
+        max-width: 1200px;
+        margin: 0 auto;
+      }
+
+      .grid.paused * {
+        animation: none !important;
+      }
+
+      .tile {
+        margin: 0;
+        border: 1px solid #1f1f38;
+        border-radius: 10px;
+        overflow: hidden;
+        cursor: zoom-in;
+      }
+
+      .tile:focus-visible {
+        outline: 2px solid #988bd0;
+        outline-offset: 2px;
+      }
+
+      .stage {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        aspect-ratio: 4 / 3;
+        background: linear-gradient(189deg, #1f1f38 0.55%, #18182d 30.38%, #111222 65.19%, #0c0d1b 100%);
+      }
+
+      .tile.full {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        border: 0;
+        border-radius: 0;
+        cursor: zoom-out;
+      }
+
+      .tile.full .stage {
+        height: 100%;
+        aspect-ratio: auto;
+      }
+
+      .tile.full figcaption {
+        display: none;
+      }
+
+      figcaption {
+        display: grid;
+        gap: 2px;
+        padding: 12px 14px 14px;
+        background: #11111f;
+      }
+
+      figcaption span {
+        color: #9a96b8;
+        font-size: 14px;
+      }
+
+      /* Größe wie im echten Ladebildschirm. */
+      .logo {
+        position: relative;
+        width: clamp(140px, 9vw, 200px);
+        aspect-ratio: 1;
+      }
+
+      .logo > div {
+        position: absolute;
+        inset: 0;
+      }
+
+      /* Fläche in Form des Zeichens */
+      .v-glut .fill,
+      .v-glut .glow,
+      .v-fuellstand .base,
+      .v-fuellstand .level,
+      .v-tiefe .shine,
+      .v-abendrot .fill {
+        -webkit-mask: var(--solid) center / contain no-repeat;
+        mask: var(--solid) center / contain no-repeat;
+      }
+
+      /* 1 · Glut */
+      .v-glut .glow {
+        -webkit-mask: none;
+        mask: none;
+        background: var(--solid-glow) center / contain no-repeat;
+        opacity: 0.15;
+        filter: blur(6px);
+        animation: glut-glow 2.15s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite both;
+      }
+
+      .v-glut .fill {
+        isolation: isolate;
+        overflow: hidden;
+        background: #1f1f38;
+        animation: glut-tone 2.15s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite both;
+      }
+
+      .v-glut .fill::after {
+        content: '';
+        position: absolute;
+        top: -10%;
+        left: -50%;
+        width: 35%;
+        height: 120%;
+        background: linear-gradient(232deg, #ffb2c6 20%, #988bd0 70%);
+        filter: blur(10px);
+        transform: skewX(-25deg);
+        animation: glut-sweep 2.15s cubic-bezier(0.77, 0, 0.175, 1) infinite both;
+      }
+
+      @keyframes glut-glow {
+        0%, 22% { opacity: 0.15; }
+        42% { opacity: 0.9; }
+        92%, 100% { opacity: 0.15; }
+      }
+
+      @keyframes glut-tone {
+        0%, 22% { background: #1f1f38; }
+        42% { background: #38365d; }
+        92%, 100% { background: #1f1f38; }
+      }
+
+      @keyframes glut-sweep {
+        0% { left: -50%; }
+        92%, 100% { left: 115%; }
+      }
+
+      /* 2 · Füllstand */
+      .v-fuellstand .base {
+        background: #1f1f38;
+      }
+
+      .v-fuellstand .level {
+        background: var(--sunset);
+        clip-path: inset(100% 0 0 0);
+        animation: fuell-level 2.8s cubic-bezier(0.65, 0, 0.35, 1) infinite both;
+      }
+
+      .v-fuellstand .logo {
+        animation: fuell-glow 2.8s ease-in-out infinite both;
+      }
+
+      @keyframes fuell-level {
+        0%, 8% { clip-path: inset(100% 0 0 0); opacity: 1; }
+        62% { clip-path: inset(0 0 0 0); opacity: 1; }
+        84% { clip-path: inset(0 0 0 0); opacity: 1; }
+        100% { clip-path: inset(0 0 0 0); opacity: 0; }
+      }
+
+      @keyframes fuell-glow {
+        0%, 58% { filter: drop-shadow(0 0 0 rgba(228, 111, 176, 0)); }
+        70% { filter: drop-shadow(0 0 14px rgba(228, 111, 176, 0.55)); }
+        100% { filter: drop-shadow(0 0 0 rgba(228, 111, 176, 0)); }
+      }
+
+      /* 3 · Tiefe */
+      .v-tiefe .logo {
+        animation: tiefe-breathe 2.6s ease-in-out infinite both;
+      }
+
+      .v-tiefe .mark svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+      }
+
+      .v-tiefe .shine {
+        overflow: hidden;
+        mix-blend-mode: screen;
+      }
+
+      .v-tiefe .shine::after {
+        content: '';
+        position: absolute;
+        top: -20%;
+        left: -60%;
+        width: 30%;
+        height: 140%;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+        transform: skewX(-20deg);
+        animation: tiefe-shine 2.6s cubic-bezier(0.77, 0, 0.175, 1) infinite both;
+      }
+
+      @keyframes tiefe-breathe {
+        0%, 100% { transform: scale(0.97); filter: drop-shadow(0 0 0 rgba(123, 91, 224, 0)); }
+        50% { transform: scale(1); filter: drop-shadow(0 6px 18px rgba(123, 91, 224, 0.45)); }
+      }
+
+      @keyframes tiefe-shine {
+        0%, 20% { left: -60%; }
+        80%, 100% { left: 130%; }
+      }
+
+      /* 4 · Abendrot */
+      .v-abendrot .fill {
+        background: linear-gradient(160deg, #ffd59e, #ff9b8f, #e46fb0, #7b5be0, #e46fb0, #ff9b8f, #ffd59e) 0 0 / 100% 300%;
+        animation: abend-flow 6s linear infinite both;
+      }
+
+      .v-abendrot .halo {
+        background: var(--solid-halo) center / contain no-repeat;
+        filter: blur(14px);
+        opacity: 0.25;
+        animation: abend-halo 2.4s ease-in-out infinite both;
+      }
+
+      @keyframes abend-flow {
+        from { background-position: 0 0; }
+        to { background-position: 0 100%; }
+      }
+
+      @keyframes abend-halo {
+        0%, 100% { opacity: 0.2; transform: scale(0.96); }
+        50% { opacity: 0.7; transform: scale(1.04); }
+      }
+
+      /* 5 · Nacheinander */
+      .v-nacheinander .letter {
+        background: var(--sunset);
+        opacity: 0;
+        animation: nach-in 3s cubic-bezier(0.22, 1, 0.36, 1) infinite both;
+      }
+
+      .v-nacheinander .c {
+        -webkit-mask: var(--solid-c) center / contain no-repeat;
+        mask: var(--solid-c) center / contain no-repeat;
+      }
+
+      .v-nacheinander .s {
+        -webkit-mask: var(--solid-s) center / contain no-repeat;
+        mask: var(--solid-s) center / contain no-repeat;
+        animation-name: nach-in-s;
+      }
+
+      @keyframes nach-in {
+        0% { opacity: 0; transform: translateY(8%); }
+        22% { opacity: 1; transform: translateY(0); }
+        78% { opacity: 1; transform: translateY(0); }
+        95%, 100% { opacity: 0; transform: translateY(0); }
+      }
+
+      @keyframes nach-in-s {
+        0%, 14% { opacity: 0; transform: translateY(8%); }
+        36% { opacity: 1; transform: translateY(0); }
+        78% { opacity: 1; transform: translateY(0); }
+        95%, 100% { opacity: 0; transform: translateY(0); }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .grid * {
+          animation-duration: 1ms !important;
+          animation-iteration-count: 1 !important;
+        }
+      }
+    </style>
+  </body>
+</html>

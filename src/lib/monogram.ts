@@ -147,3 +147,19 @@ export function monoMarkSvg(id: string, factor = 1.5): string {
     `</defs><g transform="${skew}">${side}${pen(grad, w, letters(id))}</g></svg>`
   );
 }
+
+/**
+ * Das Zeichen als volle Fläche in einer Farbe (Entwürfe für den gefüllten
+ * Ladebildschirm). Außen transparent, taugt also auch als CSS-Maske.
+ * @param part nur C, nur S oder beide
+ * @param depth mit Tiefe (ganzer Körper) oder nur die Vorderseite
+ */
+export function monoSolidSvg(color: string, { part = 'cs', depth = true }: { part?: 'cs' | 'c' | 's'; depth?: boolean } = {}): string {
+  const { viewBox, skew } = FRAME;
+  const inner = (part.includes('c') ? '<use href="#c"/>' : '') + (part.includes('s') ? '<use href="#s"/>' : '');
+  const body = depth ? LAYERS.map((l) => at(l, inner)).join('') + inner : inner;
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}"><defs>${defs('')}</defs>` +
+    `<g transform="${skew}">${pen(color, WEIGHT, body)}</g></svg>`
+  );
+}
