@@ -112,6 +112,11 @@ function geometry(shape: Shape): Geometry {
   };
 }
 
+/** Die reinen Buchstabenpfade (ohne Neigung und Tiefe), für eigene Darstellungen. */
+export function monoPaths(shape: Shape = DEFAULT_SHAPE): { c: string; s: string } {
+  return { c: letterC(shape.c, shape.weight), s: letterS(shape.s, shape.weight) };
+}
+
 const DEFAULT_GEOMETRY = geometry(DEFAULT_SHAPE);
 const geo = (shape?: Shape) => (shape ? geometry(shape) : DEFAULT_GEOMETRY);
 
