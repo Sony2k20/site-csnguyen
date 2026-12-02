@@ -1,25 +1,34 @@
 ---
-// Entwürfe: Glut mit den Darstellungen „Kontur“ und „Lichtkante“, die mit halber
-// Tiefe beginnen und im Laufe der Animation die volle bekommen. Je Darstellung zwei
-// Abläufe: im Takt (wächst mit jedem Aufleuchten und geht zurück) und einmal
-// (wächst während des ersten Takts und bleibt räumlich). Nur zum Vergleichen.
+// Entwürfe: Glut mit den Darstellungen „Kontur“ und „Lichtkante“, deren Tiefe im
+// Laufe der Animation wächst. Je Darstellung zwei Abläufe: im Takt (wächst mit jedem
+// Aufleuchten und geht zurück) und einmal (wächst im ersten Takt und bleibt räumlich).
+// Jeweils dezent (Start mit halber Tiefe) neben der vorherigen Fassung (Start flach).
 import { growSvg } from '../../lib/monogram-grow';
 
 const BEAT = 2.15;
-/** Tiefe in Ruhe: das Zeichen ist nie ganz flach, nur flacher. */
-const REST = 0.5;
-const pulse = { dur: BEAT, times: [0, 0.18, 0.48, 0.72, 1], values: [REST, REST, 1, 1, REST] };
-// Drei Takte lang: kurz flacher, im ersten Takt wachsen, dann räumlich bleiben. Am Ende zurück für die Schleife.
-const once = { dur: BEAT * 3, times: [0, 0.04, 0.33, 0.95, 1], values: [REST, REST, 1, 1, REST] };
+/** Tiefe in Ruhe, 0 = ganz flach */
+const pulse = (rest: number) => ({ dur: BEAT, times: [0, 0.18, 0.48, 0.72, 1], values: [rest, rest, 1, 1, rest] });
+// Drei Takte lang: kurz in Ruhe, im ersten Takt wachsen, dann räumlich bleiben. Am Ende zurück für die Schleife.
+const once = (rest: number) => ({ dur: BEAT * 3, times: [0, 0.04, 0.33, 0.95, 1], values: [rest, rest, 1, 1, rest] });
 
-const variants = [
-  { id: 'k-takt', name: '3 · Kontur, im Takt', text: 'Halbe Tiefe mit feinem Rand. Mit jedem Aufleuchten wächst der Körper etwas weiter nach hinten und zieht sich wieder zurück.', look: 'kontur', depth: pulse },
-  { id: 'k-einmal', name: '3 · Kontur, einmal', text: 'Beginnt mit halber Tiefe, wächst im ersten Takt auf die volle und bleibt so. Im echten Loader blendet es danach aus.', look: 'kontur', depth: once },
-  { id: 'l-takt', name: '4 · Lichtkante, im Takt', text: 'Halbe Tiefe. Mit dem Licht schieben sich Seiten und helle Oberkante weiter heraus, dann wieder zurück.', look: 'lichtkante', depth: pulse },
-  { id: 'l-einmal', name: '4 · Lichtkante, einmal', text: 'Beginnt mit halber Tiefe, wächst im ersten Takt auf die volle und bleibt so.', look: 'lichtkante', depth: once },
+// Je Ablauf ein Paar: links dezent (halbe Tiefe in Ruhe), rechts wie vorher (ganz flach).
+const runs = [
+  { id: 'k-takt', name: '3 · Kontur, im Takt', look: 'kontur', depth: pulse, text: 'Mit jedem Aufleuchten wächst der Körper nach hinten und zieht sich wieder zurück.' },
+  { id: 'k-einmal', name: '3 · Kontur, einmal', look: 'kontur', depth: once, text: 'Wächst im ersten Takt auf die volle Tiefe und bleibt so.' },
+  { id: 'l-takt', name: '4 · Lichtkante, im Takt', look: 'lichtkante', depth: pulse, text: 'Mit dem Licht schieben sich Seiten und helle Oberkante heraus, dann wieder zurück.' },
+  { id: 'l-einmal', name: '4 · Lichtkante, einmal', look: 'lichtkante', depth: once, text: 'Wächst im ersten Takt auf die volle Tiefe und bleibt so.' },
 ] as const;
 
-const tiles = variants.map((v) => ({ ...v, svg: growSvg({ id: v.id, look: v.look, beat: BEAT, depth: v.depth }) }));
+const tiles = runs.flatMap((v) =>
+  [
+    { rest: 0.5, tag: 'dezent', note: 'Start mit halber Tiefe.' },
+    { rest: 0, tag: 'vorher', note: 'Start ganz flach (Stand vorher).' },
+  ].map((m) => ({
+    name: `${v.name} · ${m.tag}`,
+    text: `${m.note} ${v.text}`,
+    svg: growSvg({ id: `${v.id}-${m.tag}`, look: v.look, beat: BEAT, depth: v.depth(m.rest) }),
+  })),
+);
 ---
 
 <!doctype html>
@@ -33,7 +42,7 @@ const tiles = variants.map((v) => ({ ...v, svg: growSvg({ id: v.id, look: v.look
   <body>
     <header>
       <h1>Glut, wachsende Tiefe</h1>
-      <p>Kontur (3) und Lichtkante (4) beginnen mit halber Tiefe und wachsen im Laufe der Animation auf die volle. Klick auf eine Kachel zeigt sie im Vollbild.</p>
+      <p>Kontur (3) und Lichtkante (4) wachsen im Laufe der Animation in die Tiefe. Links jeweils dezent (Start mit halber Tiefe), rechts wie vorher (Start ganz flach). Klick auf eine Kachel zeigt sie im Vollbild.</p>
       <button type="button" data-restart>Alle neu starten</button>
     </header>
 
