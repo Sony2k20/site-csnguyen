@@ -1,0 +1,319 @@
+---
+// Übersicht aller Entwurfsrunden zum Ladebildschirm, mit laufender Vorschau je Runde.
+// Zwei Zwischenstände gibt es nur noch in der Git-Historie; sie erscheinen hier als
+// Hinweis mit Commit. Für die Artifact-Fassung (ENTWURF_ARTIFACT=1 beim Bauen) zeigen
+// alle Links auf einzelne HTML-Dateien unter runden/, dann auch die beiden alten Stände.
+
+// Läuft nur beim Bauen in Node, daher über globalThis statt Node-Typen.
+const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
+const artifact = Boolean(env.ENTWURF_ARTIFACT);
+
+interface Round {
+  no: string;
+  title: string;
+  text: string;
+  /** Seite im Repo; fehlt sie, gibt es den Stand nur noch in der Git-Historie */
+  page?: string;
+  /** Dateiname in der Artifact-Fassung */
+  file: string;
+  commit?: string;
+  /** frühere Fassung, die später ersetzt wurde */
+  superseded?: boolean;
+}
+
+const rounds: Round[] = [
+  {
+    no: '1',
+    title: 'Gefüllte Varianten',
+    text: 'Fünf Ideen für den Ladebildschirm mit ausgefülltem CS-Zeichen: Glut, Füllstand, Tiefe, Abendrot, Nacheinander. Ausgewählt: Glut.',
+    page: '/entwurf/start-logo/',
+    file: '1-gefuellt.html',
+  },
+  {
+    no: '2',
+    title: 'Glut, zehn Varianten',
+    text: 'Glut mit abgewandelten Buchstaben (Stärke, Neigung, Radien, Versatz, Tiefe) und je eigener Animation. Ausgewählt: die Animation von 0.',
+    page: '/entwurf/glut/',
+    file: '2-glut-varianten.html',
+  },
+  {
+    no: '3a',
+    title: 'Glut in 3D, kräftig',
+    text: 'Erste 3D-Runde: Block, Facette, Monolith, Fluchtpunkt, Stapel, Röhre, im Raum, isometrisch. Verworfen als zu wenig elegant.',
+    file: '3a-glut-3d-kraeftig.html',
+    commit: 'c9e9e12',
+    superseded: true,
+  },
+  {
+    no: '3',
+    title: 'Glut in 3D, ruhig',
+    text: 'Tiefe nur angedeutet, nah am flachen Look von Glut 0: Zweiton, Prägung, Kontur, Lichtkante, Gravur und weitere. Ausgewählt: Kontur (3) und Lichtkante (4).',
+    page: '/entwurf/glut-3d/',
+    file: '3-glut-3d-ruhig.html',
+  },
+  {
+    no: '4a',
+    title: 'Wachsende Tiefe, ab flach',
+    text: 'Kontur und Lichtkante beginnen ganz flach und bekommen im Laufe der Animation Tiefe. Ersetzt durch die dezente Fassung.',
+    file: '4a-wachsen-ab-flach.html',
+    commit: '95bd3fb',
+    superseded: true,
+  },
+  {
+    no: '4',
+    title: 'Wachsende Tiefe, dezent',
+    text: 'Start mit halber Tiefe, wächst auf die volle, im Takt oder einmal. Vorn zum Vergleich der jetzige Ladebildschirm.',
+    page: '/entwurf/glut-wachsen/',
+    file: '4-wachsen-dezent.html',
+  },
+];
+
+const items = rounds.map((r) => ({ ...r, href: artifact ? `runden/${r.file}` : r.page }));
+---
+
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Ladebildschirm Entwürfe</title>
+  </head>
+  <body>
+    <header>
+      <p class="kicker">Entwürfe · Ladebildschirm</p>
+      <h1>Vom Kontur-Loader zur wachsenden Tiefe</h1>
+      <p class="lead">
+        Alle Runden auf einen Blick, von der ersten Idee mit gefülltem Zeichen bis zum aktuellen Stand. Jede Vorschau läuft live, „Öffnen“ zeigt die Runde in voller Größe. Der echte Ladebildschirm der Startseite ist noch unverändert.
+      </p>
+    </header>
+
+    <ol class="rounds">
+      {
+        items.map((r) => (
+          <li class:list={['round', { old: r.superseded }]}>
+            <div class="preview">
+              {r.href ? (
+                <iframe src={r.href} title={r.title} loading="lazy" tabindex="-1" data-preview />
+              ) : (
+                <div class="archived">
+                  <span>Nur in der Git-Historie</span>
+                  <code>{r.commit}</code>
+                </div>
+              )}
+            </div>
+            <div class="meta">
+              <p class="no">
+                Runde {r.no}
+                {r.superseded && <span class="badge">ersetzt</span>}
+              </p>
+              <h2>{r.title}</h2>
+              <p class="text">{r.text}</p>
+              <p class="actions">
+                {r.href && (
+                  <a class="open" href={r.href} target="_blank" rel="noopener">
+                    Öffnen
+                  </a>
+                )}
+                {r.commit && <span class="commit">Commit {r.commit}</span>}
+              </p>
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+
+    <script>
+      // Vorschau: die Seite in Desktop-Breite laden und auf die Kachel verkleinern.
+      const PAGE_WIDTH = 1100;
+      const fit = () =>
+        document.querySelectorAll<HTMLIFrameElement>('[data-preview]').forEach((frame) => {
+          const box = frame.parentElement!;
+          const scale = box.clientWidth / PAGE_WIDTH;
+          frame.style.transform = `scale(${scale})`;
+          frame.style.height = `${box.clientHeight / scale}px`;
+        });
+      fit();
+      new ResizeObserver(fit).observe(document.body);
+    </script>
+
+    <style is:global>
+      :root {
+        --bg: #0a0a14;
+        --card: #11111f;
+        --line: #1f1f38;
+        --text: #d9d6ee;
+        --muted: #9a96b8;
+        --accent: #988bd0;
+        --pink: #ffb2c6;
+        color-scheme: dark;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 48px 16px 80px;
+        background: var(--bg);
+        color: var(--text);
+        font: 15px/1.55 system-ui, sans-serif;
+      }
+
+      header,
+      .rounds {
+        max-width: 1100px;
+        margin: 0 auto;
+      }
+
+      header {
+        margin-bottom: 36px;
+      }
+
+      .kicker {
+        margin: 0 0 6px;
+        color: var(--accent);
+        font-size: 13px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: 0 0 10px;
+        font-size: clamp(24px, 4vw, 34px);
+        font-weight: 600;
+        line-height: 1.2;
+      }
+
+      .lead {
+        max-width: 62ch;
+        margin: 0;
+        color: var(--muted);
+      }
+
+      .rounds {
+        display: grid;
+        gap: 20px;
+        padding: 0;
+        list-style: none;
+      }
+
+      .round {
+        display: grid;
+        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--card);
+      }
+
+      .round.old {
+        opacity: 0.8;
+      }
+
+      @media (max-width: 760px) {
+        .round {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .preview {
+        position: relative;
+        overflow: hidden;
+        aspect-ratio: 16 / 10;
+        background: #0c0d1b;
+      }
+
+      .preview iframe {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 1100px;
+        border: 0;
+        transform-origin: 0 0;
+        pointer-events: none;
+      }
+
+      .archived {
+        display: grid;
+        place-content: center;
+        gap: 6px;
+        height: 100%;
+        color: var(--muted);
+        text-align: center;
+      }
+
+      .meta {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 22px 22px 20px;
+      }
+
+      .no {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        color: var(--accent);
+        font-size: 13px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+
+      .badge {
+        padding: 1px 8px;
+        border: 1px solid var(--line);
+        border-radius: 99px;
+        color: var(--muted);
+        font-size: 11px;
+        letter-spacing: 0.04em;
+      }
+
+      h2 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 600;
+      }
+
+      .text {
+        margin: 0;
+        color: var(--muted);
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+        margin: auto 0 0;
+        padding-top: 10px;
+      }
+
+      .open {
+        padding: 7px 16px;
+        border: 1px solid #38365d;
+        border-radius: 8px;
+        background: #1f1f38;
+        color: var(--text);
+        text-decoration: none;
+      }
+
+      .open:hover {
+        border-color: var(--accent);
+      }
+
+      .open:focus-visible {
+        outline: 2px solid var(--pink);
+        outline-offset: 2px;
+      }
+
+      .commit,
+      code {
+        color: var(--muted);
+        font: 13px ui-monospace, monospace;
+      }
+    </style>
+  </body>
+</html>
