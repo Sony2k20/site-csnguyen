@@ -1,34 +1,30 @@
 ---
 // Entwürfe: Glut mit den Darstellungen „Kontur“ und „Lichtkante“, deren Tiefe im
-// Laufe der Animation wächst. Je Darstellung zwei Abläufe: im Takt (wächst mit jedem
-// Aufleuchten und geht zurück) und einmal (wächst im ersten Takt und bleibt räumlich).
-// Jeweils dezent (Start mit halber Tiefe) neben der vorherigen Fassung (Start flach).
+// Laufe der Animation dezent wächst (Start mit halber Tiefe). Je Darstellung zwei
+// Abläufe: im Takt (wächst mit jedem Aufleuchten und geht zurück) und einmal
+// (wächst im ersten Takt und bleibt räumlich). Zum Vergleich steht vorn der
+// jetzige Ladebildschirm (haarfeine Kontur, wie in Intro.astro). Nur zum Vergleichen.
 import { growSvg } from '../../lib/monogram-grow';
+import { monoOutlineSvg } from '../../lib/monogram';
 
 const BEAT = 2.15;
-/** Tiefe in Ruhe, 0 = ganz flach */
-const pulse = (rest: number) => ({ dur: BEAT, times: [0, 0.18, 0.48, 0.72, 1], values: [rest, rest, 1, 1, rest] });
+/** Tiefe in Ruhe: das Zeichen ist nie ganz flach, nur flacher. */
+const REST = 0.5;
+const pulse = { dur: BEAT, times: [0, 0.18, 0.48, 0.72, 1], values: [REST, REST, 1, 1, REST] };
 // Drei Takte lang: kurz in Ruhe, im ersten Takt wachsen, dann räumlich bleiben. Am Ende zurück für die Schleife.
-const once = (rest: number) => ({ dur: BEAT * 3, times: [0, 0.04, 0.33, 0.95, 1], values: [rest, rest, 1, 1, rest] });
+const once = { dur: BEAT * 3, times: [0, 0.04, 0.33, 0.95, 1], values: [REST, REST, 1, 1, REST] };
 
-// Je Ablauf ein Paar: links dezent (halbe Tiefe in Ruhe), rechts wie vorher (ganz flach).
-const runs = [
-  { id: 'k-takt', name: '3 · Kontur, im Takt', look: 'kontur', depth: pulse, text: 'Mit jedem Aufleuchten wächst der Körper nach hinten und zieht sich wieder zurück.' },
+const variants = [
+  { id: 'k-takt', name: '3 · Kontur, im Takt', look: 'kontur', depth: pulse, text: 'Mit jedem Aufleuchten wächst der Körper weiter nach hinten und zieht sich wieder zurück.' },
   { id: 'k-einmal', name: '3 · Kontur, einmal', look: 'kontur', depth: once, text: 'Wächst im ersten Takt auf die volle Tiefe und bleibt so.' },
-  { id: 'l-takt', name: '4 · Lichtkante, im Takt', look: 'lichtkante', depth: pulse, text: 'Mit dem Licht schieben sich Seiten und helle Oberkante heraus, dann wieder zurück.' },
+  { id: 'l-takt', name: '4 · Lichtkante, im Takt', look: 'lichtkante', depth: pulse, text: 'Mit dem Licht schieben sich Seiten und helle Oberkante weiter heraus, dann wieder zurück.' },
   { id: 'l-einmal', name: '4 · Lichtkante, einmal', look: 'lichtkante', depth: once, text: 'Wächst im ersten Takt auf die volle Tiefe und bleibt so.' },
 ] as const;
 
-const tiles = runs.flatMap((v) =>
-  [
-    { rest: 0.5, tag: 'dezent', note: 'Start mit halber Tiefe.' },
-    { rest: 0, tag: 'vorher', note: 'Start ganz flach (Stand vorher).' },
-  ].map((m) => ({
-    name: `${v.name} · ${m.tag}`,
-    text: `${m.note} ${v.text}`,
-    svg: growSvg({ id: `${v.id}-${m.tag}`, look: v.look, beat: BEAT, depth: v.depth(m.rest) }),
-  })),
-);
+const tiles = variants.map((v) => ({ ...v, svg: growSvg({ id: v.id, look: v.look, beat: BEAT, depth: v.depth }) }));
+
+// Der jetzige Ladebildschirm: dieselbe Kontur wie in Intro.astro
+const outline = `url("data:image/svg+xml,${encodeURIComponent(monoOutlineSvg('#212020'))}")`;
 ---
 
 <!doctype html>
@@ -37,16 +33,28 @@ const tiles = runs.flatMap((v) =>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
-    <title>Glut 2D zu 3D</title>
+    <title>Glut wachsende Tiefe</title>
   </head>
   <body>
     <header>
       <h1>Glut, wachsende Tiefe</h1>
-      <p>Kontur (3) und Lichtkante (4) wachsen im Laufe der Animation in die Tiefe. Links jeweils dezent (Start mit halber Tiefe), rechts wie vorher (Start ganz flach). Klick auf eine Kachel zeigt sie im Vollbild.</p>
+      <p>Kontur (3) und Lichtkante (4) beginnen mit halber Tiefe und wachsen im Laufe der Animation auf die volle. Vorn zum Vergleich der jetzige Ladebildschirm. Klick auf eine Kachel zeigt sie im Vollbild.</p>
       <button type="button" data-restart>Alle neu starten</button>
     </header>
 
-    <main class="grid">
+    <main class="grid" data-grid>
+      <figure class="tile" tabindex="0" data-tile>
+        <div class="stage">
+          <div class="logo cs-loader" style={`--cs-outline: ${outline}`}>
+            <div class="cs-loader__glow"></div>
+            <div class="cs-loader__line"></div>
+          </div>
+        </div>
+        <figcaption>
+          <strong>Ausgang · jetziger Ladebildschirm</strong>
+          <span>Haarfeine Kontur, die im Takt aufleuchtet, ein rosa-lila Lichtfleck wandert hindurch. So wie er gerade auf der Startseite läuft.</span>
+        </figcaption>
+      </figure>
       {
         tiles.map((v) => (
           <figure class="tile" tabindex="0" data-tile>
@@ -63,8 +71,14 @@ const tiles = runs.flatMap((v) =>
     </main>
 
     <script>
-      // Alle SVG-Animationen gemeinsam auf den Anfang setzen.
-      const restart = () => document.querySelectorAll<SVGSVGElement>('.logo svg').forEach((svg) => svg.setCurrentTime(0));
+      // Alle Animationen gemeinsam auf den Anfang setzen: SVG per setCurrentTime, CSS durch kurzes Abschalten.
+      const grid = document.querySelector<HTMLElement>('[data-grid]')!;
+      const restart = () => {
+        grid.classList.add('paused');
+        void grid.offsetWidth;
+        grid.classList.remove('paused');
+        document.querySelectorAll<SVGSVGElement>('.logo svg').forEach((svg) => svg.setCurrentTime(0));
+      };
       document.querySelector('[data-restart]')!.addEventListener('click', restart);
       document.querySelectorAll<HTMLElement>('[data-tile]').forEach((tile) => {
         const toggle = () => {
@@ -193,6 +207,67 @@ const tiles = runs.flatMap((v) =>
         width: 100%;
         height: 100%;
         overflow: visible;
+      }
+      /* ---------- Jetziger Ladebildschirm (aus Intro.astro) ---------- */
+
+      .grid.paused .cs-loader *,
+      .grid.paused .cs-loader *::after {
+        animation: none !important;
+      }
+
+      .cs-loader {
+        position: relative;
+      }
+
+      .cs-loader > div {
+        position: absolute;
+        inset: 0;
+      }
+
+      .cs-loader__glow {
+        opacity: 0.2;
+        background: var(--cs-outline) center / contain no-repeat;
+        filter: drop-shadow(0 0 6px #38365d);
+        animation: cs-loader-glow 2.15s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite both;
+      }
+
+      .cs-loader__line {
+        isolation: isolate;
+        background: #1f1f38;
+        -webkit-mask: var(--cs-outline) center / contain no-repeat;
+        mask: var(--cs-outline) center / contain no-repeat;
+        animation: cs-loader-tone 2.15s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite both;
+      }
+
+      .cs-loader__line::after {
+        content: '';
+        position: absolute;
+        top: -40%;
+        left: -40%;
+        z-index: -1;
+        width: 25%;
+        height: 60%;
+        background: linear-gradient(232deg, #ffb2c6 20%, #988bd0 70%);
+        filter: blur(5px);
+        transform: skew(-45deg, 45deg);
+        animation: cs-loader-sweep 2.15s cubic-bezier(0.77, 0, 0.175, 1) infinite both;
+      }
+
+      @keyframes cs-loader-glow {
+        0%, 22% { opacity: 0.2; }
+        42% { opacity: 1; }
+        92%, 100% { opacity: 0.2; }
+      }
+
+      @keyframes cs-loader-tone {
+        0%, 22% { background: #1f1f38; }
+        42% { background: #38365d; }
+        92%, 100% { background: #1f1f38; }
+      }
+
+      @keyframes cs-loader-sweep {
+        0% { top: -40%; left: -40%; }
+        92%, 100% { top: 80%; left: 105%; }
       }
     </style>
   </body>
