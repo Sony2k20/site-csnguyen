@@ -1,15 +1,18 @@
 ---
-// Ladebildschirm: das CS-Emblem als haarfeine Kontur auf dunklem Grund. Die Kontur
+// Ladebildschirm: das CS-Zeichen als haarfeine Kontur auf dunklem Grund. Die Kontur
 // leuchtet im Takt auf, ein weicher rosa-lila Lichtfleck wandert schräg durch sie
-// hindurch. Ist die Seite geladen, blendet erst das Emblem aus, dann die Fläche.
+// hindurch. Ist die Seite geladen, blendet erst das Zeichen aus, dann die Fläche.
+//
+// Die Animation startet erst, wenn das Bild des Zeichens dekodiert ist und der
+// Browser einen Frame gezeichnet hat. Sonst läuft sie in Firefox schon, bevor
+// etwas zu sehen ist, und man steigt mitten im Takt ein.
 //
 // Läuft einmal pro Browser-Sitzung. Mit ?intro in der URL läuft es immer.
 // Bei „Bewegung reduzieren“ und ohne JavaScript entfällt es.
 import { monoOutlineSvg } from '../lib/monogram';
 
-const outline = (color: string) => `url("data:image/svg+xml,${encodeURIComponent(monoOutlineSvg(color))}")`;
-
-const style = `--cs-outline: ${outline('#212020')}; --cs-outline-mask: ${outline('#fff')}`;
+// Ein Bild für beides: als Hintergrund (dunkle Kontur) und als Maske (über den Alphakanal).
+const outline = `url("data:image/svg+xml,${encodeURIComponent(monoOutlineSvg('#212020'))}")`;
 ---
 
 <script is:inline>
@@ -26,12 +29,42 @@ const style = `--cs-outline: ${outline('#212020')}; --cs-outline-mask: ${outline
   })();
 </script>
 
-<div class="cs-loader" data-cs-loader aria-hidden="true" style={style}>
+<div class="cs-loader" data-cs-loader aria-hidden="true" style={`--cs-outline: ${outline}`}>
   <div class="cs-loader__logo" data-cs-loader-logo>
     <div class="cs-loader__glow"></div>
     <div class="cs-loader__line"></div>
   </div>
 </div>
+
+<script is:inline>
+  // Startsignal: Bild dekodiert, dann zwei Frames abwarten, damit der erste
+  // sichtbare Frame auch der erste Frame der Animation ist.
+  (function () {
+    var loader = document.currentScript.previousElementSibling;
+    if (!document.documentElement.classList.contains('cs-intro-running')) return;
+    var started = false;
+    var start = function () {
+      if (started) return;
+      started = true;
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          loader.classList.add('is-ready');
+          loader.dispatchEvent(new Event('cs-loader-ready'));
+        });
+      });
+    };
+    try {
+      var value = getComputedStyle(loader).getPropertyValue('--cs-outline');
+      var img = new Image();
+      img.src = value.slice(value.indexOf('"') + 1, value.lastIndexOf('"'));
+      img.decode().then(start, start);
+    } catch (e) {
+      start();
+    }
+    // Falls das Dekodieren hängt, nicht ewig warten.
+    setTimeout(start, 700);
+  })();
+</script>
 
 <style is:global>
   .cs-loader {
@@ -56,15 +89,20 @@ const style = `--cs-outline: ${outline('#212020')}; --cs-outline-mask: ${outline
     position: relative;
     width: clamp(140px, 9vw, 200px);
     aspect-ratio: 1;
+    visibility: hidden;
+  }
+
+  .cs-loader.is-ready .cs-loader__logo {
+    visibility: visible;
   }
 
   /* Dunkle Kontur mit lila Schein, pulsiert. */
   .cs-loader__glow {
     position: absolute;
     inset: 0;
+    opacity: 0.2;
     background: var(--cs-outline) center / contain no-repeat;
     filter: drop-shadow(0 0 6px #38365d);
-    animation: cs-loader-glow 2.15s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite both;
   }
 
   /* Die Kontur selbst, durch die der Lichtfleck wandert. */
@@ -73,9 +111,8 @@ const style = `--cs-outline: ${outline('#212020')}; --cs-outline-mask: ${outline
     inset: 0;
     isolation: isolate;
     background: #1f1f38;
-    -webkit-mask: var(--cs-outline-mask) center / contain no-repeat;
-    mask: var(--cs-outline-mask) center / contain no-repeat;
-    animation: cs-loader-tone 2.15s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite both;
+    -webkit-mask: var(--cs-outline) center / contain no-repeat;
+    mask: var(--cs-outline) center / contain no-repeat;
   }
 
   .cs-loader__line::after {
@@ -89,6 +126,18 @@ const style = `--cs-outline: ${outline('#212020')}; --cs-outline-mask: ${outline
     background: linear-gradient(232deg, #ffb2c6 20%, #988bd0 70%);
     filter: blur(5px);
     transform: skew(-45deg, 45deg);
+  }
+
+  /* Die Animationen laufen erst ab dem Startsignal. */
+  .cs-loader.is-ready .cs-loader__glow {
+    animation: cs-loader-glow 2.15s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite both;
+  }
+
+  .cs-loader.is-ready .cs-loader__line {
+    animation: cs-loader-tone 2.15s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite both;
+  }
+
+  .cs-loader.is-ready .cs-loader__line::after {
     animation: cs-loader-sweep 2.15s cubic-bezier(0.77, 0, 0.175, 1) infinite both;
   }
 
@@ -140,12 +189,17 @@ const style = `--cs-outline: ${outline('#212020')}; --cs-outline-mask: ${outline
 
   if (loader && logo && root.classList.contains('cs-intro-running')) {
     const ease = 'cubic-bezier(0.455, 0.03, 0.515, 0.955)';
+    const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
     const pageLoaded = new Promise<void>((resolve) => {
       if (document.readyState === 'complete') resolve();
       else window.addEventListener('load', () => resolve(), { once: true });
     });
-    // Mindestens knapp ein Takt, gemessen ab Beginn des Seitenaufrufs.
-    const minShown = new Promise<void>((resolve) => setTimeout(resolve, Math.max(0, 1950 - performance.now())));
+    const animationStarted = new Promise<void>((resolve) => {
+      if (loader.classList.contains('is-ready')) resolve();
+      else loader.addEventListener('cs-loader-ready', () => resolve(), { once: true });
+    });
+    // Mindestens knapp ein ganzer Takt, gemessen ab dem Start der Animation.
+    const minShown = animationStarted.then(() => wait(1950));
 
     const finish = () => {
       try {
