@@ -1,0 +1,645 @@
+---
+// Entwürfe: zehn Abwandlungen der Variante „Glut“ (gefülltes CS-Zeichen, das im
+// Takt aufhellt, ein Lichtfleck wandert hindurch). Jede Kachel ändert die Form
+// der Buchstaben und die Animation. Nur zum Vergleichen, nicht verlinkt.
+import { DEFAULT_SHAPE, monoSolidSvg, type Shape } from '../../lib/monogram';
+
+const uri = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+const base = DEFAULT_SHAPE;
+const shape = (patch: Partial<Omit<Shape, 'c' | 's'>> & { c?: Partial<Shape['c']>; s?: Partial<Shape['s']> }): Shape => ({
+  ...base,
+  ...patch,
+  c: { ...base.c, ...patch.c },
+  s: { ...base.s, ...patch.s },
+});
+const round = (radius: number) => ({ c: { radius }, s: { radius } });
+
+const variants = [
+  {
+    id: 'ausgang',
+    name: '0 · Ausgang',
+    letters: 'Entwurf 10i wie bisher.',
+    motion: 'Glut wie in der ersten Runde: diagonaler Lichtfleck, 2,15 s.',
+    shape: base,
+  },
+  {
+    id: 'kraeftig',
+    name: '1 · Kräftig',
+    letters: 'Dickere Striche (4,2 statt 2,8).',
+    motion: 'Schneller Takt (1,7 s), der Fleck fährt waagerecht durch.',
+    shape: shape({ weight: 4.2 }),
+  },
+  {
+    id: 'fein',
+    name: '2 · Fein',
+    letters: 'Dünne Striche (1,9).',
+    motion: 'Ruhig (3,2 s): breiter, sehr weicher Fleck, sanftes Aufhellen.',
+    shape: shape({ weight: 1.9 }),
+  },
+  {
+    id: 'steil',
+    name: '3 · Steil',
+    letters: 'Fast aufrecht, 8° statt 20° Neigung.',
+    motion: 'Das Licht steigt von unten nach oben durch das Zeichen.',
+    shape: shape({ slant: 8 }),
+  },
+  {
+    id: 'schnell',
+    name: '4 · Schnell',
+    letters: 'Stark kursiv, 30° Neigung.',
+    motion: 'Ein schmaler, heller Lichtstreifen schießt entlang der Neigung durch.',
+    shape: shape({ slant: 30 }),
+  },
+  {
+    id: 'eckig',
+    name: '5 · Eckig',
+    letters: 'Kleine Eckenradien (3 statt 10), technischer.',
+    motion: 'Herzschlag: zwei kurze Pulse, dann Pause, der Fleck beim zweiten Puls.',
+    shape: shape(round(3)),
+  },
+  {
+    id: 'rund',
+    name: '6 · Rund',
+    letters: 'Große Radien, das C wird fast ein Bogen.',
+    motion: 'Das Licht breitet sich kreisförmig aus der Mitte aus.',
+    shape: shape(round(16)),
+  },
+  {
+    id: 'linie',
+    name: '7 · Auf einer Linie',
+    letters: 'C und S gleich hoch, kein Versatz.',
+    motion: 'Zwei Flecken, rosa von links und lila von rechts, kreuzen sich in der Mitte.',
+    shape: shape({ s: { x: 33, y: 0 } }),
+  },
+  {
+    id: 'verschraenkt',
+    name: '8 · Verschränkt',
+    letters: 'Das S greift in die Öffnung des C.',
+    motion: 'Erst glüht das C, dann das S, der Fleck läuft über beide.',
+    shape: shape({ s: { x: 22, y: 8 } }),
+  },
+  {
+    id: 'tief',
+    name: '9 · Tief',
+    letters: 'Doppelt so viel Tiefe (8 statt 4).',
+    motion: 'Das Licht fällt von oben herab, der Schein sitzt unten rechts.',
+    shape: shape({ depth: { dx: 8, dy: 8 } }),
+  },
+  {
+    id: 'flach',
+    name: '10 · Flach',
+    letters: 'Ohne Tiefe, nur die Vorderseite.',
+    motion: 'Glimmende Kohle: unruhiges Flackern, ein warmer Fleck treibt langsam.',
+    shape: shape({ depth: { dx: 0, dy: 0 } }),
+  },
+];
+
+const glowColor: Record<string, string> = { flach: '#5a3348', linie: '#4a3a6a' };
+const tiles = variants.map((v) => ({
+  ...v,
+  split: v.id === 'verschraenkt',
+  style: [
+    `--m: ${uri(monoSolidSvg('#fff', { shape: v.shape }))}`,
+    `--mc: ${uri(monoSolidSvg('#fff', { shape: v.shape, part: 'c' }))}`,
+    `--ms: ${uri(monoSolidSvg('#fff', { shape: v.shape, part: 's' }))}`,
+    `--g: ${uri(monoSolidSvg(glowColor[v.id] ?? '#38365d', { shape: v.shape }))}`,
+  ].join('; '),
+}));
+---
+
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Glut Varianten</title>
+  </head>
+  <body>
+    <header>
+      <h1>Glut, zehn Varianten</h1>
+      <p>Jede Kachel ändert die Buchstaben und die Animation. 0 ist der Ausgang zum Vergleich. Klick auf eine Kachel zeigt sie im Vollbild.</p>
+      <button type="button" data-restart>Alle neu starten</button>
+    </header>
+
+    <main class="grid" data-grid>
+      {
+        tiles.map((v) => (
+          <figure class={`tile v-${v.id}`} tabindex="0" data-tile style={v.style}>
+            <div class="stage">
+              <div class="logo">
+                <div class="glow" />
+                {v.split ? (
+                  <>
+                    <div class="fill c" />
+                    <div class="fill s" />
+                  </>
+                ) : (
+                  <div class="fill" />
+                )}
+              </div>
+            </div>
+            <figcaption>
+              <strong>{v.name}</strong>
+              <span>
+                <em>Buchstaben:</em> {v.letters}
+              </span>
+              <span>
+                <em>Animation:</em> {v.motion}
+              </span>
+            </figcaption>
+          </figure>
+        ))
+      }
+    </main>
+
+    <script>
+      const grid = document.querySelector<HTMLElement>('[data-grid]')!;
+      const restart = () => {
+        grid.classList.add('paused');
+        void grid.offsetWidth;
+        grid.classList.remove('paused');
+      };
+      document.querySelector('[data-restart]')!.addEventListener('click', restart);
+      document.querySelectorAll<HTMLElement>('[data-tile]').forEach((tile) => {
+        const toggle = () => {
+          const open = !tile.classList.contains('full');
+          document.querySelectorAll('.full').forEach((t) => t.classList.remove('full'));
+          tile.classList.toggle('full', open);
+          restart();
+        };
+        tile.addEventListener('click', toggle);
+        tile.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggle();
+          }
+          if (e.key === 'Escape') tile.classList.remove('full');
+        });
+      });
+    </script>
+
+    <style is:global>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 32px 16px 64px;
+        background: #0a0a14;
+        color: #d9d6ee;
+        font: 15px/1.5 system-ui, sans-serif;
+      }
+
+      header {
+        max-width: 1200px;
+        margin: 0 auto 24px;
+      }
+
+      h1 {
+        margin: 0 0 4px;
+        font-size: 22px;
+        font-weight: 600;
+      }
+
+      header p {
+        margin: 0 0 12px;
+        color: #9a96b8;
+      }
+
+      button {
+        padding: 6px 14px;
+        border: 1px solid #38365d;
+        border-radius: 6px;
+        background: #1f1f38;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+        gap: 16px;
+        max-width: 1200px;
+        margin: 0 auto;
+      }
+
+      .grid.paused * {
+        animation: none !important;
+      }
+
+      .tile {
+        margin: 0;
+        border: 1px solid #1f1f38;
+        border-radius: 10px;
+        overflow: hidden;
+        cursor: zoom-in;
+      }
+
+      .tile:focus-visible {
+        outline: 2px solid #988bd0;
+        outline-offset: 2px;
+      }
+
+      .stage {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        aspect-ratio: 4 / 3;
+        background: linear-gradient(189deg, #1f1f38 0.55%, #18182d 30.38%, #111222 65.19%, #0c0d1b 100%);
+      }
+
+      .tile.full {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        border: 0;
+        border-radius: 0;
+        cursor: zoom-out;
+      }
+
+      .tile.full .stage {
+        height: 100%;
+        aspect-ratio: auto;
+      }
+
+      .tile.full figcaption {
+        display: none;
+      }
+
+      figcaption {
+        display: grid;
+        gap: 2px;
+        padding: 12px 14px 14px;
+        background: #11111f;
+      }
+
+      figcaption span {
+        color: #9a96b8;
+        font-size: 14px;
+      }
+
+      figcaption em {
+        color: #c9c4e6;
+        font-style: normal;
+      }
+
+      /* Größe wie im echten Ladebildschirm. */
+      .logo {
+        position: relative;
+        width: clamp(140px, 9vw, 200px);
+        aspect-ratio: 1;
+      }
+
+      .logo > div {
+        position: absolute;
+        inset: 0;
+      }
+
+      /* ---------- Grundgerüst Glut ---------- */
+
+      .tile {
+        --dur: 2.15s;
+        --ease: cubic-bezier(0.455, 0.03, 0.515, 0.955);
+        --sweep-ease: cubic-bezier(0.77, 0, 0.175, 1);
+        --dark: #1f1f38;
+        --lit: #38365d;
+        --blob: linear-gradient(232deg, #ffb2c6 20%, #988bd0 70%);
+      }
+
+      /* Schein hinter dem Zeichen: das Zeichen in Glühfarbe, weichgezeichnet. */
+      .glow {
+        background: var(--g) center / contain no-repeat;
+        opacity: 0.15;
+        filter: blur(6px);
+        animation: glow var(--dur) var(--ease) infinite both;
+      }
+
+      .fill {
+        isolation: isolate;
+        overflow: hidden;
+        background: var(--dark);
+        -webkit-mask: var(--m) center / contain no-repeat;
+        mask: var(--m) center / contain no-repeat;
+        animation: tone var(--dur) var(--ease) infinite both;
+      }
+
+      .fill.c {
+        -webkit-mask-image: var(--mc);
+        mask-image: var(--mc);
+      }
+
+      .fill.s {
+        -webkit-mask-image: var(--ms);
+        mask-image: var(--ms);
+      }
+
+      /* Lichtfleck */
+      .fill::after,
+      .fill::before {
+        content: '';
+        position: absolute;
+        top: -10%;
+        left: -50%;
+        width: 35%;
+        height: 120%;
+        background: var(--blob);
+        filter: blur(10px);
+        transform: skewX(-25deg);
+        animation: sweep-x var(--dur) var(--sweep-ease) infinite both;
+      }
+
+      .fill::before {
+        display: none;
+      }
+
+      @keyframes glow {
+        0%, 22% { opacity: 0.15; }
+        42% { opacity: 0.9; }
+        92%, 100% { opacity: 0.15; }
+      }
+
+      @keyframes tone {
+        0%, 22% { background-color: var(--dark); }
+        42% { background-color: var(--lit); }
+        92%, 100% { background-color: var(--dark); }
+      }
+
+      @keyframes sweep-x {
+        0% { left: -50%; }
+        92%, 100% { left: 115%; }
+      }
+
+      /* ---------- 0 · Ausgang: diagonal wie der Kontur-Loader ---------- */
+
+      .v-ausgang .fill::after {
+        top: -50%;
+        width: 40%;
+        height: 80%;
+        transform: skew(-45deg, 45deg);
+        animation-name: sweep-diag;
+      }
+
+      @keyframes sweep-diag {
+        0% { top: -50%; left: -50%; }
+        92%, 100% { top: 80%; left: 110%; }
+      }
+
+      /* ---------- 1 · Kräftig: schnell, waagerecht ---------- */
+
+      .v-kraeftig {
+        --dur: 1.7s;
+        --lit: #433f70;
+      }
+
+      .v-kraeftig .fill::after {
+        width: 28%;
+        transform: none;
+      }
+
+      /* ---------- 2 · Fein: ruhig, breit und weich ---------- */
+
+      .v-fein {
+        --dur: 3.2s;
+        --ease: cubic-bezier(0.37, 0, 0.63, 1);
+        --sweep-ease: cubic-bezier(0.45, 0, 0.55, 1);
+        --lit: #312f52;
+      }
+
+      .v-fein .fill::after {
+        left: -80%;
+        width: 70%;
+        filter: blur(18px);
+        opacity: 0.85;
+        animation-name: sweep-wide;
+      }
+
+      @keyframes sweep-wide {
+        0% { left: -80%; }
+        95%, 100% { left: 120%; }
+      }
+
+      /* ---------- 3 · Steil: von unten nach oben ---------- */
+
+      .v-steil .fill::after {
+        top: 110%;
+        left: -10%;
+        width: 120%;
+        height: 35%;
+        background: linear-gradient(0deg, #988bd0 20%, #ffb2c6 70%);
+        transform: skewY(-8deg);
+        animation-name: sweep-up;
+      }
+
+      @keyframes sweep-up {
+        0% { top: 110%; }
+        92%, 100% { top: -50%; }
+      }
+
+      /* ---------- 4 · Schnell: schmaler Streifen entlang der Neigung ---------- */
+
+      .v-schnell {
+        --dur: 2s;
+        --sweep-ease: cubic-bezier(0.7, 0, 0.3, 1);
+      }
+
+      .v-schnell .fill::after {
+        width: 12%;
+        background: linear-gradient(90deg, #988bd0, #ffe0ea 50%, #988bd0);
+        filter: blur(4px);
+        transform: skewX(-30deg);
+        animation-name: sweep-streak;
+      }
+
+      @keyframes sweep-streak {
+        0%, 25% { left: -30%; }
+        70%, 100% { left: 120%; }
+      }
+
+      /* ---------- 5 · Eckig: Herzschlag ---------- */
+
+      .v-eckig {
+        --dur: 2.4s;
+      }
+
+      .v-eckig .glow {
+        animation-name: glow-beat;
+      }
+
+      .v-eckig .fill {
+        animation-name: tone-beat;
+      }
+
+      .v-eckig .fill::after {
+        animation-name: sweep-beat;
+      }
+
+      @keyframes glow-beat {
+        0%, 10% { opacity: 0.15; }
+        18% { opacity: 0.7; }
+        26% { opacity: 0.25; }
+        36% { opacity: 1; }
+        70%, 100% { opacity: 0.15; }
+      }
+
+      @keyframes tone-beat {
+        0%, 10% { background-color: var(--dark); }
+        18% { background-color: var(--lit); }
+        26% { background-color: #28274a; }
+        36% { background-color: #45417a; }
+        70%, 100% { background-color: var(--dark); }
+      }
+
+      @keyframes sweep-beat {
+        0%, 28% { left: -50%; }
+        80%, 100% { left: 115%; }
+      }
+
+      /* ---------- 6 · Rund: Kreis aus der Mitte ---------- */
+
+      .v-rund .fill::after {
+        top: 50%;
+        left: 50%;
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        background: radial-gradient(circle, transparent 35%, #ffb2c6 50%, #988bd0 62%, transparent 72%);
+        filter: blur(6px);
+        transform: translate(-50%, -50%) scale(0);
+        animation-name: sweep-ring;
+      }
+
+      @keyframes sweep-ring {
+        0%, 15% { transform: translate(-50%, -50%) scale(0); opacity: 1; }
+        80% { opacity: 1; }
+        92%, 100% { transform: translate(-50%, -50%) scale(1.6); opacity: 0; }
+      }
+
+      /* ---------- 7 · Auf einer Linie: zwei Flecken kreuzen sich ---------- */
+
+      .v-linie {
+        --dur: 2.6s;
+      }
+
+      .v-linie .fill::after {
+        background: #ffb2c6;
+        animation-name: sweep-x;
+      }
+
+      .v-linie .fill::before {
+        display: block;
+        left: 115%;
+        background: #988bd0;
+        transform: skewX(25deg);
+        animation-name: sweep-x-back;
+      }
+
+      @keyframes sweep-x-back {
+        0% { left: 115%; }
+        92%, 100% { left: -50%; }
+      }
+
+      /* ---------- 8 · Verschränkt: erst C, dann S ---------- */
+
+      .v-verschraenkt {
+        --dur: 2.6s;
+      }
+
+      .v-verschraenkt .fill.s {
+        animation-name: tone-late;
+      }
+
+      @keyframes tone-late {
+        0%, 40% { background-color: var(--dark); }
+        60% { background-color: var(--lit); }
+        92%, 100% { background-color: var(--dark); }
+      }
+
+      /* ---------- 9 · Tief: Licht fällt von oben ---------- */
+
+      .v-tief .glow {
+        transform: translate(4%, 6%);
+        filter: blur(9px);
+      }
+
+      .v-tief .fill::after {
+        top: -50%;
+        left: -10%;
+        width: 120%;
+        height: 35%;
+        background: linear-gradient(180deg, #ffb2c6 20%, #988bd0 70%);
+        transform: skewY(8deg);
+        animation-name: sweep-down;
+      }
+
+      @keyframes sweep-down {
+        0% { top: -50%; }
+        92%, 100% { top: 110%; }
+      }
+
+      /* ---------- 10 · Flach: glimmende Kohle ---------- */
+
+      .v-flach {
+        --dur: 3.4s;
+        --dark: #2a1f33;
+        --lit: #4a2c46;
+      }
+
+      .v-flach .glow {
+        animation: glow-flicker 3.4s linear infinite both;
+      }
+
+      .v-flach .fill {
+        animation: tone-flicker 3.4s linear infinite both;
+      }
+
+      .v-flach .fill::after {
+        left: -30%;
+        width: 60%;
+        background: radial-gradient(circle, #ffb08a 0%, #e46fb0 45%, transparent 70%);
+        filter: blur(14px);
+        transform: none;
+        animation: sweep-drift 6.8s ease-in-out infinite alternate both;
+      }
+
+      @keyframes glow-flicker {
+        0% { opacity: 0.3; }
+        12% { opacity: 0.6; }
+        18% { opacity: 0.35; }
+        33% { opacity: 0.85; }
+        41% { opacity: 0.5; }
+        57% { opacity: 0.95; }
+        66% { opacity: 0.4; }
+        80% { opacity: 0.7; }
+        100% { opacity: 0.3; }
+      }
+
+      @keyframes tone-flicker {
+        0% { background-color: var(--dark); }
+        12% { background-color: #3a2640; }
+        18% { background-color: #30223a; }
+        33% { background-color: var(--lit); }
+        41% { background-color: #36243e; }
+        57% { background-color: #52304c; }
+        66% { background-color: #33233c; }
+        80% { background-color: #422a44; }
+        100% { background-color: var(--dark); }
+      }
+
+      @keyframes sweep-drift {
+        0% { left: -30%; top: -10%; }
+        50% { left: 30%; top: 5%; }
+        100% { left: 75%; top: -15%; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .grid * {
+          animation-duration: 1ms !important;
+          animation-iteration-count: 1 !important;
+        }
+      }
+    </style>
+  </body>
+</html>
