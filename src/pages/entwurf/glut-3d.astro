@@ -1,148 +1,133 @@
 ---
-// Entwürfe: Animation „Glut“ wie in Variante 0, das CS-Zeichen in zehn
-// verschiedenen 3D-Darstellungen. Vorderseite und Seitenflächen sind jetzt
-// unterschiedlich hell, damit die Tiefe auch auf dunklem Grund sichtbar wird.
-// Nur zum Vergleichen, nicht verlinkt.
-import { DEFAULT_SHAPE } from '../../lib/monogram';
-import { extrude, mix, render3dSvg, type Render3d } from '../../lib/monogram-3d';
+// Entwürfe: Animation „Glut“ wie in Variante 0, das CS-Zeichen mit angedeuteter
+// Tiefe. Leitlinie ist der flache, einfarbige Look der ersten Glut-Runde:
+// Originalstärke 10i, zwei bis drei ruhige Töne, klare Kanten, keine Verläufe
+// in der Fläche. Nur zum Vergleichen, nicht verlinkt.
+import { monoOutlineSvg, monoSolidSvg } from '../../lib/monogram';
+import { extrude, render3dSvg, type Render3d } from '../../lib/monogram-3d';
 
 const uri = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 
-// Farben: Grundton des Loaders, Vorderseite etwas heller, Seiten nach hinten dunkler.
+// Töne: BASE ist die Fläche aus Glut 0. Vorderseite einen Hauch heller,
+// Seiten einen Hauch dunkler, beide flach.
 const BASE = '#1f1f38';
-const FRONT = '#2d2b54';
-const NEAR = '#22213f';
-const BACK = '#121225';
-
-// Etwas kräftigere Striche als 10i, damit die Vorderseite neben den dunkleren Seiten nicht dünn wirkt.
-const THICK = { ...DEFAULT_SHAPE, weight: 3.8 };
+const FRONT = '#27264d';
+const SIDE = '#1c1b34';
+/** ungefähr der Hintergrund hinter dem Zeichen */
+const GROUND = '#15152a';
+const LINE = '#3a3866';
 
 // Tiefe von Entwurf 10i (4/4 vor der Neigung) auf dem Bildschirm
 const DX = 2.54;
 const DY = 4;
 
-const plain = [{ color: FRONT }];
-const bevel = [
-  { dx: -0.45, dy: -0.45, color: '#4a4780' },
-  { dx: 0.45, dy: 0.45, color: '#121224' },
-  { color: FRONT },
-];
-
-const stack = (n: number, sx: number, sy: number) =>
-  Array.from({ length: n + 1 }, (_, i) => {
-    const k = n - i;
-    const color = k === 0 ? FRONT : mix(NEAR, BACK, (k - 1) / n);
-    return [
-      { dx: sx * k, dy: sy * k, color: '#090913', width: 1.35 },
-      { dx: sx * k, dy: sy * k, color },
-    ];
-  }).flat();
-
+const front = { color: FRONT };
 const vanish = (n: number, minScale: number) =>
-  Array.from({ length: n }, (_, i) => ({
-    scale: minScale + ((1 - minScale) * i) / n,
-    color: mix(BACK, NEAR, i / n),
-  }));
+  Array.from({ length: n }, (_, i) => ({ scale: minScale + ((1 - minScale) * i) / n, color: SIDE }));
 
-const tube = [
-  { dx: 1.2, dy: 2, color: '#090913' },
-  { color: '#141428' },
-  { color: '#1d1c38', width: 0.8 },
-  { color: '#29284c', width: 0.6 },
-  { color: '#37355f', width: 0.4 },
-  { color: '#4a4778', width: 0.2 },
-];
+interface Svgs {
+  art: string[];
+  mask: string;
+  glow: string;
+}
 
 interface Variant {
   id: string;
   name: string;
   text: string;
-  def: Render3d;
-  space?: boolean;
+  def?: Render3d;
+  svgs?: Svgs;
+  shadow?: boolean;
 }
 
 const variants: Variant[] = [
   {
     id: 'ausgang',
     name: '0 · Bisher',
-    text: 'Einfarbig wie in der ersten Glut, die Tiefe ist nur am Umriss zu ahnen.',
+    text: 'Glut 0, einfarbig. Die Tiefe steckt nur im Umriss.',
     def: { layers: [...extrude(DX, DY, BASE, BASE), { color: BASE }] },
   },
   {
-    id: 'block',
-    name: '1 · Block',
-    text: 'Tiefe nach hinten unten wie bisher, aber schattiert: Seiten werden nach hinten dunkel, die Vorderseite ist heller.',
-    def: { shape: THICK, layers: [...extrude(DX, DY, BACK, NEAR), ...plain] },
+    id: 'zweiton',
+    name: '1 · Zweiton',
+    text: 'Gleicher Umriss, nur zwei flache Töne: Vorderseite einen Hauch heller als die Seiten.',
+    def: { layers: [...extrude(DX, DY, SIDE, SIDE), front] },
   },
   {
-    id: 'facette',
-    name: '2 · Facette',
-    text: 'Wie Block, die Vorderseite ist abgeschrägt: oben links eine Lichtkante, unten rechts Schatten.',
-    def: { shape: THICK, layers: [...extrude(DX, DY, BACK, NEAR), ...bevel] },
+    id: 'praegung',
+    name: '2 · Prägung',
+    text: 'Halbe Tiefe. Das Zeichen wirkt wie leicht aus der Fläche geprägt.',
+    def: { layers: [...extrude(DX / 2, DY / 2, SIDE, SIDE), front] },
   },
   {
-    id: 'monolith',
-    name: '3 · Monolith',
-    text: 'Lange Extrusion (gut doppelt so tief). Das Zeichen wird zum massiven Körper.',
-    def: { shape: THICK, layers: [...extrude(DX * 2.3, DY * 2.3, BACK, NEAR), ...plain] },
+    id: 'kontur',
+    name: '3 · Kontur',
+    text: 'Vorderseite gefüllt, der Körper dahinter nur als haarfeine Linie wie im jetzigen Loader.',
+    svgs: {
+      art: [monoSolidSvg(FRONT, { depth: false }), monoOutlineSvg(LINE, 0.45)],
+      mask: monoSolidSvg('#fff'),
+      glow: monoSolidSvg('#38365d'),
+    },
   },
   {
-    id: 'aufsicht',
-    name: '4 · Untersicht',
-    text: 'Tiefe nach hinten oben, man schaut von unten auf das Zeichen.',
-    def: { shape: THICK, layers: [...extrude(3.2, -4, BACK, NEAR), ...plain] },
+    id: 'lichtkante',
+    name: '4 · Lichtkante',
+    text: 'Zweiton, dazu eine feine helle Kante oben an jedem Strich, als käme das Licht von oben.',
+    def: { layers: [...extrude(DX, DY, SIDE, SIDE), { dy: -0.45, color: LINE }, front] },
   },
   {
-    id: 'links',
-    name: '5 · Von rechts',
-    text: 'Tiefe nach hinten links unten, das Licht kommt von rechts.',
-    def: { shape: THICK, layers: [...extrude(-3.6, 3.6, BACK, NEAR), ...plain] },
+    id: 'gravur',
+    name: '5 · Gravur',
+    text: 'Fläche wie Glut 0, die Vorderseite ist nur mit einer feinen hellen Linie eingezeichnet.',
+    def: { layers: [...extrude(DX, DY, BASE, BASE), { color: LINE, width: 1.32 }, { color: BASE }] },
+  },
+  {
+    id: 'ausklang',
+    name: '6 · Ausklang',
+    text: 'Etwas längere Tiefe, die nach hinten sanft in den Hintergrund ausläuft.',
+    def: { layers: [...extrude(DX * 1.7, DY * 1.7, GROUND, SIDE), front] },
+  },
+  {
+    id: 'gegenlicht',
+    name: '7 · Gegenlicht',
+    text: 'Umgekehrt: Seiten heller als die Vorderseite. Die Kanten unten rechts leuchten leicht.',
+    def: { layers: [...extrude(DX * 0.8, DY * 0.8, '#2c2a52', '#2c2a52'), { color: '#1a1a31' }] },
+  },
+  {
+    id: 'ebenen',
+    name: '8 · Zwei Ebenen',
+    text: 'C und S liegen unterschiedlich tief: das C steht weiter vorn, das S flacher dahinter.',
+    def: {
+      layers: [...extrude(DX * 0.6, DY * 0.6, SIDE, SIDE, 0.35, 's'), { part: 's', color: '#202041' }, ...extrude(DX * 1.6, DY * 1.6, SIDE, SIDE, 0.35, 'c'), { part: 'c', color: FRONT }],
+    },
   },
   {
     id: 'flucht',
-    name: '6 · Fluchtpunkt',
-    text: 'Echte Perspektive: der Körper läuft nach hinten auf einen Punkt in der Mitte zu.',
-    def: { shape: THICK, layers: [...vanish(18, 0.8), ...plain] },
+    name: '9 · Fluchtpunkt',
+    text: 'Leichte Perspektive: die Tiefe läuft zur Mitte zusammen, flach in einem Ton.',
+    def: { layers: [...vanish(10, 0.92), front] },
   },
   {
-    id: 'stapel',
-    name: '7 · Stapel',
-    text: 'Vier getrennte Platten hintereinander, mit Fugen dazwischen.',
-    def: { shape: THICK, layers: stack(3, 1.4, 2.2) },
-  },
-  {
-    id: 'roehre',
-    name: '8 · Röhre',
-    text: 'Ohne Extrusion, dafür rund: jeder Strich ist ein Rohr, in der Mitte heller.',
-    def: { shape: { ...DEFAULT_SHAPE, weight: 4.4 }, layers: tube },
-  },
-  {
-    id: 'raum',
-    name: '9 · Im Raum',
-    text: 'Der Block aus 1, im Raum gedreht (CSS-Perspektive). Das Zeichen steht schräg zur Kamera.',
-    def: { shape: THICK, layers: [...extrude(DX, DY, BACK, NEAR), ...plain] },
-    space: true,
-  },
-  {
-    id: 'iso',
-    name: '10 · Isometrisch',
-    text: 'Das Zeichen auf einer isometrischen Wand, ohne Kursive, Tiefe nach hinten rechts.',
-    def: {
-      shape: { ...THICK, slant: 0 },
-      plane: [0.866, 0.5, 0, 1, 0, 0],
-      layers: [...extrude(4.3, -2.5, BACK, NEAR), ...plain],
-    },
+    id: 'schwebend',
+    name: '10 · Schwebend',
+    text: 'Ganz flach, Tiefe nur über einen weichen Schatten darunter. Das Zeichen schwebt.',
+    def: { layers: [{ color: BASE }] },
+    shadow: true,
   },
 ];
 
-const tiles = variants.map((v) => ({
-  ...v,
-  style: [
-    `--art: ${uri(render3dSvg(v.def))}`,
-    `--m: ${uri(render3dSvg(v.def, '#fff'))}`,
-    `--g: ${uri(render3dSvg(v.def, '#38365d'))}`,
-  ].join('; '),
-}));
+const tiles = variants.map((v) => {
+  const s: Svgs = v.svgs ?? { art: [render3dSvg(v.def!)], mask: render3dSvg(v.def!, '#fff'), glow: render3dSvg(v.def!, '#38365d') };
+  const style = [
+    `--art: ${s.art.map((a) => `${uri(a)} center / contain no-repeat`).join(', ')}`,
+    `--m: ${uri(s.mask)}`,
+    `--g: ${uri(s.glow)}`,
+    v.shadow ? `--sh: ${uri(v.svgs ? s.mask : render3dSvg(v.def!, '#05050c'))}` : '',
+  ]
+    .filter(Boolean)
+    .join('; ');
+  return { ...v, style };
+});
 ---
 
 <!doctype html>
@@ -155,8 +140,8 @@ const tiles = variants.map((v) => ({
   </head>
   <body>
     <header>
-      <h1>Glut, zehn 3D-Darstellungen</h1>
-      <p>Die Animation ist überall die von Variante 0. Nur die Darstellung des Zeichens ändert sich. Klick auf eine Kachel zeigt sie im Vollbild.</p>
+      <h1>Glut, zehn Tiefen</h1>
+      <p>Die Animation ist überall die von Variante 0. Nur die Darstellung des Zeichens ändert sich, ruhig und nah am flachen Look der ersten Runde. Klick auf eine Kachel zeigt sie im Vollbild.</p>
       <button type="button" data-restart>Alle neu starten</button>
     </header>
 
@@ -165,7 +150,8 @@ const tiles = variants.map((v) => ({
         tiles.map((v) => (
           <figure class={`tile v-${v.id}`} tabindex="0" data-tile style={v.style}>
             <div class="stage">
-              <div class:list={['logo', { space: v.space }]}>
+              <div class="logo">
+                {v.shadow && <div class="shadow" />}
                 <div class="glow" />
                 <div class="art" />
                 <div class="sweep" />
@@ -315,8 +301,11 @@ const tiles = variants.map((v) => ({
         aspect-ratio: 1;
       }
 
-      .logo.space {
-        transform: perspective(520px) rotateY(-32deg) rotateX(14deg);
+      .shadow {
+        background: var(--sh) center / contain no-repeat;
+        transform: translate(2%, 6%);
+        filter: blur(6px);
+        opacity: 0.6;
       }
 
       .logo > div {
@@ -335,7 +324,7 @@ const tiles = variants.map((v) => ({
 
       /* Das schattierte Zeichen hellt im Takt auf: #1f1f38 → #38365d entspricht etwa Faktor 1,7. */
       .art {
-        background: var(--art) center / contain no-repeat;
+        background: var(--art);
         animation: tone 2.15s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite both;
       }
 

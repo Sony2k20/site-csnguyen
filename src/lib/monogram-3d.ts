@@ -16,6 +16,8 @@ interface Layer {
   color: string;
   /** Strichbreite relativ zur Grundstärke */
   width?: number;
+  /** Nur ein Buchstabe */
+  part?: 'c' | 's';
 }
 
 export interface Render3d {
@@ -44,11 +46,11 @@ export function mix(a: string, b: string, t: number): string {
 }
 
 /** Gleichmäßige Extrusion: n Ebenen bis zum Versatz dx/dy, Farbe von hinten nach vorn. */
-export function extrude(dx: number, dy: number, back: string, near: string, step = 0.35): Layer[] {
+export function extrude(dx: number, dy: number, back: string, near: string, step = 0.35, part?: 'c' | 's'): Layer[] {
   const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / step));
   return Array.from({ length: n }, (_, i) => {
     const k = (n - i) / n;
-    return { dx: r(dx * k), dy: r(dy * k), color: mix(near, back, k) };
+    return { dx: r(dx * k), dy: r(dy * k), color: mix(near, back, k), part };
   });
 }
 
@@ -94,7 +96,7 @@ export function render3dSvg(def: Render3d, mono?: string): string {
       const k = l.scale ?? 1;
       const move = `translate(${r((l.dx ?? 0) + cx * (1 - k))} ${r((l.dy ?? 0) + cy * (1 - k))})${k !== 1 ? ` scale(${r(k)})` : ''}`;
       const w = r(shape.weight * (l.width ?? 1));
-      return `<g transform="${move}"><g transform="${plane}" stroke="${mono ?? l.color}" stroke-width="${w}"><use href="#c"/><use href="#s"/></g></g>`;
+      return `<g transform="${move}"><g transform="${plane}" stroke="${mono ?? l.color}" stroke-width="${w}">${l.part === 's' ? '' : '<use href="#c"/>'}${l.part === 'c' ? '' : '<use href="#s"/>'}</g></g>`;
     })
     .join('');
   return (
