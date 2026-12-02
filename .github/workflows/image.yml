@@ -17,15 +17,49 @@ jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write   # Versions-Tag pushen
       packages: write
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
+      # Volle Historie samt Tags, um die letzte Version und die Commits seitdem zu finden.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
 
+      # SemVer aus Git-Tags vX.Y.Z: jeder Push erhöht Patch, "#minor" bzw.
+      # "#major" in einer Commit-Message seit dem letzten Tag erhöhen stärker.
+      # Trägt HEAD schon einen Versions-Tag (Re-Run, workflow_dispatch ohne
+      # neue Commits), wird diese Version wiederverwendet statt erneut erhöht.
       - id: tag
-        run: echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+        run: |
+          semver='^v[0-9]+\.[0-9]+\.[0-9]+$'
+          current=$(git tag --points-at HEAD --list 'v*' | grep -E "$semver" | sort -V | tail -n1 || true)
+          if [ -n "$current" ]; then
+            version=${current#v}
+            echo "HEAD ist bereits $current"
+          else
+            last=$(git tag --merged HEAD --list 'v*' | grep -E "$semver" | sort -V | tail -n1 || true)
+            if [ -z "$last" ]; then
+              # Erste Version: Startwert aus package.json.
+              version=$(node -p "require('./package.json').version")
+            else
+              IFS=. read -r major minor patch <<< "${last#v}"
+              log=$(git log --format='%B' "$last..HEAD")
+              if grep -qiE '#major\b|BREAKING CHANGE' <<< "$log"; then
+                major=$((major + 1)); minor=0; patch=0
+              elif grep -qiE '#minor\b' <<< "$log"; then
+                minor=$((minor + 1)); patch=0
+              else
+                patch=$((patch + 1))
+              fi
+              version="$major.$minor.$patch"
+            fi
+            echo "Neue Version: $version (vorher: ${last:-keine})"
+          fi
+          echo "tag=$version" >> "$GITHUB_OUTPUT"
+          echo "minor=${version%.*}" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v4
 
@@ -43,9 +77,28 @@ jobs:
           push: true
           tags: |
             ${{ env.IMAGE }}:${{ steps.tag.outputs.tag }}
+            ${{ env.IMAGE }}:${{ steps.tag.outputs.minor }}
             ${{ env.IMAGE }}:latest
+          labels: |
+            org.opencontainers.image.version=${{ steps.tag.outputs.tag }}
+            org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # Erst nach erfolgreichem Image-Push taggen: schlägt der Build fehl,
+      # bleibt die Version frei und ein Re-Run vergibt sie erneut.
+      - name: Versions-Tag pushen
+        env:
+          TAG: v${{ steps.tag.outputs.tag }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            echo "$TAG existiert schon"
+            exit 0
+          fi
+          git config user.name "GitHub Actions"
+          git config user.email "actions@github.com"
+          git tag -a "$TAG" -m "$TAG"
+          git push origin "refs/tags/$TAG"
 
   update-deployment:
     runs-on: ubuntu-latest
