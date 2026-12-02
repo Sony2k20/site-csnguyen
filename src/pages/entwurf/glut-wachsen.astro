@@ -1,0 +1,188 @@
+---
+// Entwürfe: Glut mit den Darstellungen „Kontur“ und „Lichtkante“, die flach (2D)
+// beginnen und im Laufe der Animation Tiefe bekommen. Je Darstellung zwei
+// Abläufe: im Takt (wächst mit jedem Aufleuchten und geht zurück) und einmal
+// (wächst während des ersten Takts und bleibt räumlich). Nur zum Vergleichen.
+import { growSvg } from '../../lib/monogram-grow';
+
+const BEAT = 2.15;
+const pulse = { dur: BEAT, times: [0, 0.18, 0.48, 0.72, 1], values: [0, 0, 1, 1, 0] };
+// Drei Takte lang: kurz flach, im ersten Takt wachsen, dann räumlich bleiben. Am Ende zurück für die Schleife.
+const once = { dur: BEAT * 3, times: [0, 0.04, 0.33, 0.95, 1], values: [0, 0, 1, 1, 0] };
+
+const variants = [
+  { id: 'k-takt', name: '3 · Kontur, im Takt', text: 'Flach mit feinem Rand. Mit jedem Aufleuchten wächst der Körper nach hinten heraus und zieht sich wieder zurück.', look: 'kontur', depth: pulse },
+  { id: 'k-einmal', name: '3 · Kontur, einmal', text: 'Beginnt flach, wird im ersten Takt räumlich und bleibt so. Im echten Loader blendet es danach aus.', look: 'kontur', depth: once },
+  { id: 'l-takt', name: '4 · Lichtkante, im Takt', text: 'Flach, nur die Vorderseite. Mit dem Licht schieben sich Seiten und helle Oberkante heraus, dann wieder flach.', look: 'lichtkante', depth: pulse },
+  { id: 'l-einmal', name: '4 · Lichtkante, einmal', text: 'Beginnt flach, wird im ersten Takt räumlich und bleibt so.', look: 'lichtkante', depth: once },
+] as const;
+
+const tiles = variants.map((v) => ({ ...v, svg: growSvg({ id: v.id, look: v.look, beat: BEAT, depth: v.depth }) }));
+---
+
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Glut 2D zu 3D</title>
+  </head>
+  <body>
+    <header>
+      <h1>Glut, von 2D zu 3D</h1>
+      <p>Kontur (3) und Lichtkante (4) beginnen flach und bekommen im Laufe der Animation Tiefe. Klick auf eine Kachel zeigt sie im Vollbild.</p>
+      <button type="button" data-restart>Alle neu starten</button>
+    </header>
+
+    <main class="grid">
+      {
+        tiles.map((v) => (
+          <figure class="tile" tabindex="0" data-tile>
+            <div class="stage">
+              <div class="logo" set:html={v.svg} />
+            </div>
+            <figcaption>
+              <strong>{v.name}</strong>
+              <span>{v.text}</span>
+            </figcaption>
+          </figure>
+        ))
+      }
+    </main>
+
+    <script>
+      // Alle SVG-Animationen gemeinsam auf den Anfang setzen.
+      const restart = () => document.querySelectorAll<SVGSVGElement>('.logo svg').forEach((svg) => svg.setCurrentTime(0));
+      document.querySelector('[data-restart]')!.addEventListener('click', restart);
+      document.querySelectorAll<HTMLElement>('[data-tile]').forEach((tile) => {
+        const toggle = () => {
+          const open = !tile.classList.contains('full');
+          document.querySelectorAll('.full').forEach((t) => t.classList.remove('full'));
+          tile.classList.toggle('full', open);
+          restart();
+        };
+        tile.addEventListener('click', toggle);
+        tile.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggle();
+          }
+          if (e.key === 'Escape') tile.classList.remove('full');
+        });
+      });
+    </script>
+
+    <style is:global>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 32px 16px 64px;
+        background: #0a0a14;
+        color: #d9d6ee;
+        font: 15px/1.5 system-ui, sans-serif;
+      }
+
+      header {
+        max-width: 1000px;
+        margin: 0 auto 24px;
+      }
+
+      h1 {
+        margin: 0 0 4px;
+        font-size: 22px;
+        font-weight: 600;
+      }
+
+      header p {
+        margin: 0 0 12px;
+        color: #9a96b8;
+      }
+
+      button {
+        padding: 6px 14px;
+        border: 1px solid #38365d;
+        border-radius: 6px;
+        background: #1f1f38;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+        gap: 16px;
+        max-width: 1000px;
+        margin: 0 auto;
+      }
+
+      .tile {
+        margin: 0;
+        border: 1px solid #1f1f38;
+        border-radius: 10px;
+        overflow: hidden;
+        cursor: zoom-in;
+      }
+
+      .tile:focus-visible {
+        outline: 2px solid #988bd0;
+        outline-offset: 2px;
+      }
+
+      .stage {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        aspect-ratio: 4 / 3;
+        background: linear-gradient(189deg, #1f1f38 0.55%, #18182d 30.38%, #111222 65.19%, #0c0d1b 100%);
+      }
+
+      .tile.full {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        border: 0;
+        border-radius: 0;
+        cursor: zoom-out;
+      }
+
+      .tile.full .stage {
+        height: 100%;
+        aspect-ratio: auto;
+      }
+
+      .tile.full figcaption {
+        display: none;
+      }
+
+      figcaption {
+        display: grid;
+        gap: 2px;
+        padding: 12px 14px 14px;
+        background: #11111f;
+      }
+
+      figcaption span {
+        color: #9a96b8;
+        font-size: 14px;
+      }
+
+      /* Größe wie im echten Ladebildschirm. */
+      .logo {
+        width: clamp(140px, 9vw, 200px);
+        aspect-ratio: 1;
+      }
+
+      .logo svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+      }
+    </style>
+  </body>
+</html>

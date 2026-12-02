@@ -112,6 +112,11 @@ function geometry(shape: Shape): Geometry {
   };
 }
 
+/** Zeichenfläche und Neigung einer Form, für eigene Darstellungen. */
+export function monoFrame(shape: Shape = DEFAULT_SHAPE): Geometry['frame'] {
+  return geo(shape === DEFAULT_SHAPE ? undefined : shape).frame;
+}
+
 /** Die reinen Buchstabenpfade (ohne Neigung und Tiefe), für eigene Darstellungen. */
 export function monoPaths(shape: Shape = DEFAULT_SHAPE): { c: string; s: string } {
   return { c: letterC(shape.c, shape.weight), s: letterS(shape.s, shape.weight) };
