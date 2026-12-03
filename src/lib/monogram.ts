@@ -1,6 +1,7 @@
 // CS-Zeichen (Entwurf 10i „Tiefenverlauf“): C und S mit geraden Flanken und runden
-// Ecken, 20° kursiv, das C steht höher als das S. Das Zeichen hat räumliche Tiefe
-// nach hinten unten, die Seitenflächen werden nach hinten dunkler.
+// Ecken, 20° kursiv, das C steht höher als das S. Im Header hat das Zeichen räumliche
+// Tiefe nach hinten unten, die Seitenflächen werden nach hinten dunkler. Der
+// Ladebildschirm zeigt es flach als Kontur (Entwurf 3 aus Runde 5).
 // Alles besteht aus Linien. So teilen sich Logo und Ladebildschirm dieselbe Form.
 
 interface Box {
@@ -104,19 +105,15 @@ const pen = (color: string, width: number, inner: string) =>
   `<g fill="none" stroke="${color}" stroke-width="${r(width)}" stroke-linecap="square" stroke-linejoin="round">${inner}</g>`;
 
 /**
- * Das Zeichen als haarfeine Kontur (für den Ladebildschirm): Umriss des ganzen
- * Körpers plus Kontur der Vorderseite. Je Linie ein breiter heller Strich minus
- * ein dunkler in Originalbreite, als Maske über einer Farbfläche. Die Fläche
- * außerhalb ist transparent, das Bild taugt also auch als CSS-Maske.
+ * Das Zeichen als feine Kontur (für den Ladebildschirm), flach ohne Tiefe.
+ * Je Linie ein breiter heller Strich minus ein dunkler in Originalbreite, als
+ * Maske über einer Farbfläche. Die Fläche außerhalb ist transparent, das Bild
+ * taugt also auch als CSS-Maske. Der Rahmen ist derselbe wie beim Zeichen mit
+ * Tiefe, damit beide gleich groß stehen.
  */
-export function monoOutlineSvg(color: string, hair = 0.7): string {
+export function monoOutlineSvg(color: string, hair = 1.1): string {
   const { x, y, size, viewBox, skew } = FRAME;
-  const body = (inner: string) => LAYERS.map((l) => at(l, inner)).join('') + inner;
-  const mask =
-    pen('#fff', WEIGHT + 2 * hair, body(letters(''))) +
-    pen('#000', WEIGHT, body(letters(''))) +
-    pen('#fff', WEIGHT + 2 * hair, letters('')) +
-    pen('#000', WEIGHT, letters(''));
+  const mask = pen('#fff', WEIGHT + 2 * hair, letters('')) + pen('#000', WEIGHT, letters(''));
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">` +
     `<defs>${defs('')}<mask id="m" maskUnits="userSpaceOnUse" x="${x}" y="${y}" width="${size}" height="${size}">` +

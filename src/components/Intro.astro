@@ -1,7 +1,7 @@
 ---
-// Ladebildschirm: das CS-Zeichen als haarfeine Kontur auf dunklem Grund. Die Kontur
-// leuchtet im Takt auf, ein weicher rosa-lila Lichtfleck wandert schräg durch sie
-// hindurch. Ist die Seite geladen, blendet erst das Zeichen aus, dann die Fläche.
+// Ladebildschirm: das CS-Zeichen flach als feine Kontur auf dunklem Grund. Die Kontur
+// leuchtet im Takt (2,2 s) auf, ein großer, weicher rosa-lila Lichtfleck wandert
+// schräg durch sie hindurch. Ist die Seite geladen, blendet erst das Zeichen aus, dann die Fläche.
 //
 // Die Animation startet erst, wenn das Bild des Zeichens dekodiert ist und der
 // Browser einen Frame gezeichnet hat. Sonst läuft sie in Firefox schon, bevor
@@ -119,24 +119,24 @@ const outline = `url("data:image/svg+xml,${encodeURIComponent(monoOutlineSvg('#2
     top: -40%;
     left: -40%;
     z-index: -1;
-    width: 25%;
-    height: 60%;
+    width: 38%;
+    height: 80%;
     background: linear-gradient(232deg, #ffb2c6 20%, #988bd0 70%);
-    filter: blur(5px);
+    filter: blur(9px);
     transform: skew(-45deg, 45deg);
   }
 
   /* Die Animationen laufen erst ab dem Startsignal. */
   .cs-loader.is-ready .cs-loader__glow {
-    animation: cs-loader-glow 2.15s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite both;
+    animation: cs-loader-glow 2.2s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite both;
   }
 
   .cs-loader.is-ready .cs-loader__line {
-    animation: cs-loader-tone 2.15s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite both;
+    animation: cs-loader-tone 2.2s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite both;
   }
 
   .cs-loader.is-ready .cs-loader__line::after {
-    animation: cs-loader-sweep 2.15s cubic-bezier(0.77, 0, 0.175, 1) infinite both;
+    animation: cs-loader-sweep 2.2s cubic-bezier(0.77, 0, 0.175, 1) infinite both;
   }
 
   @keyframes cs-loader-glow {
@@ -197,7 +197,7 @@ const outline = `url("data:image/svg+xml,${encodeURIComponent(monoOutlineSvg('#2
       else loader.addEventListener('cs-loader-ready', () => resolve(), { once: true });
     });
     // Mindestens knapp ein ganzer Takt, gemessen ab dem Start der Animation.
-    const minShown = animationStarted.then(() => wait(1950));
+    const minShown = animationStarted.then(() => wait(2000));
 
     const finish = () => {
       root.classList.remove('cs-intro-running');
