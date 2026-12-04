@@ -1,0 +1,39 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":semanticCommits",
+    ":timezone(Europe/Berlin)"
+  ],
+  "prConcurrentLimit": 20,
+  "prHourlyLimit": 0,
+  "labels": ["dependencies"],
+  "osvVulnerabilityAlerts": true,
+  "lockFileMaintenance": {
+    "enabled": true,
+    "automerge": true
+  },
+  "packageRules": [
+    {
+      "description": "Bereiche in package.json auf dem Stand der installierten Versionen halten",
+      "matchManagers": ["npm"],
+      "rangeStrategy": "bump"
+    },
+    {
+      "description": "Minor, Patch und Digest bei grüner CI automatisch mergen, Majors bleiben als PR offen. Jeder Merge deployt eine neue Patch-Version, auch bei Dev-Paketen",
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "automerge": true
+    },
+    {
+      "description": "Astro-Pakete in einem PR",
+      "groupName": "Astro",
+      "matchPackageNames": ["astro", "@astrojs/**"]
+    },
+    {
+      "description": "Astro-Majors brauchen eine Migration, und TypeScript muss zu @astrojs/check passen: PR erst nach Freigabe im Dependency Dashboard",
+      "matchPackageNames": ["astro", "@astrojs/**", "typescript"],
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    }
+  ]
+}
