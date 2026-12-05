@@ -3,6 +3,9 @@
 // leuchtet im Takt (2,2 s) auf, ein großer, weicher rosa-lila Lichtfleck wandert
 // schräg durch sie hindurch. Ist die Seite geladen, blendet erst das Zeichen aus, dann die Fläche.
 //
+// Steht ein Hero auf der Seite, wartet der Ladebildschirm, bis er „cs-hero-ready“ meldet, und
+// meldet seinerseits „cs-intro-leave“, sobald er ausblendet. Dann setzt sich der Hero zusammen.
+//
 // Die Animation startet erst, wenn das Bild des Zeichens dekodiert ist und der
 // Browser einen Frame gezeichnet hat. Sonst läuft sie in Firefox schon, bevor
 // etwas zu sehen ist, und man steigt mitten im Takt ein.
@@ -198,13 +201,28 @@ const outline = `url("data:image/svg+xml,${encodeURIComponent(monoOutlineSvg('#2
     });
     // Mindestens knapp ein ganzer Takt, gemessen ab dem Start der Animation.
     const minShown = animationStarted.then(() => wait(2000));
+    // Der Hero lädt sein Porträt selbst; höchstens 6 s auf ihn warten.
+    const heroReady = new Promise<void>((resolve) => {
+      if (!document.querySelector('[data-hero]') || window.csHeroReady) resolve();
+      else window.addEventListener('cs-hero-ready', () => resolve(), { once: true });
+      setTimeout(resolve, 6000);
+    });
 
+    let left = false;
+    const leave = () => {
+      if (left) return;
+      left = true;
+      window.csIntroLeft = true;
+      window.dispatchEvent(new Event('cs-intro-leave'));
+    };
     const finish = () => {
+      leave();
       root.classList.remove('cs-intro-running');
       loader.remove();
     };
 
-    Promise.all([pageLoaded, minShown]).then(() => {
+    Promise.all([pageLoaded, minShown, heroReady]).then(() => {
+      leave();
       logo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900, easing: ease, fill: 'forwards' });
       const fade = loader.animate([{ opacity: 1 }, { opacity: 0 }], {
         duration: 1200,

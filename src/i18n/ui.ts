@@ -26,14 +26,14 @@ interface Dictionary {
   nav: { label: string; focus: string; projects: string; about: string; contact: string };
   intro: { greeting: string; skip: string };
   hero: {
+    /** Zeile unten links, unter dem Namen */
     role: string;
-    /** Satz in drei Teilen: Der mittlere Teil bekommt die handgezeichnete Unterstreichung. */
-    tagline: [string, string, string];
-    location: string;
-    timeLabel: string;
+    lead: string;
     availability: string;
-    portraitAlt: string;
-    scrollHint: string;
+    contact: string;
+    projects: string;
+    /** Name des Logos oben links, das zur Startseite führt */
+    home: string;
   };
   statement: { heading: string; text: string };
   focusAreas: {
@@ -71,13 +71,12 @@ export const ui: Record<Locale, Dictionary> = {
     },
     intro: { greeting: 'Hallo.', skip: 'Überspringen' },
     hero: {
-      role: 'Software Engineer',
-      tagline: ['Ich baue Software, die ', 'läuft', ' – und die Plattformen, auf denen sie läuft.'],
-      location: 'Based in Dresden',
-      timeLabel: 'Ortszeit',
-      availability: 'Verfügbar für Projekte ab Q1 2027',
-      portraitAlt: 'Porträt von Cong Son Nguyen',
-      scrollHint: 'Scrollen',
+      role: 'Software Engineer in Dresden',
+      lead: 'Ich baue Anwendungen und die Plattformen, auf denen sie laufen.',
+      availability: 'Frei für Projekte ab Q1 2027',
+      contact: 'Projekt anfragen',
+      projects: 'Projekte ansehen',
+      home: 'Cong Son Nguyen, Startseite',
     },
     statement: {
       heading: 'Worum es mir geht',
@@ -148,13 +147,12 @@ export const ui: Record<Locale, Dictionary> = {
     },
     intro: { greeting: 'Hello.', skip: 'Skip' },
     hero: {
-      role: 'Software Engineer',
-      tagline: ['I build software that ', 'runs', ' – and the platforms it runs on.'],
-      location: 'Based in Dresden',
-      timeLabel: 'Local time',
+      role: 'Software Engineer in Dresden',
+      lead: 'I build applications and the platforms they run on.',
       availability: 'Available for projects from Q1 2027',
-      portraitAlt: 'Portrait of Cong Son Nguyen',
-      scrollHint: 'Scroll',
+      contact: 'Start a project',
+      projects: 'See projects',
+      home: 'Cong Son Nguyen, home',
     },
     statement: {
       heading: 'What I care about',

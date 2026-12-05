@@ -1,10 +1,7 @@
 ---
-// Ungestaltete Startseite: zeigt, dass Inhalte und Sprachumschaltung funktionieren.
-// Wird durch den Gewinner-Entwurf ersetzt.
-import { Image } from 'astro:assets';
-import portrait from '../assets/portrait.jpeg';
-import LanguageToggle from './LanguageToggle.astro';
-import CsMark from './CsMark.astro';
+// Startseite: oben der gestaltete Hero, darunter die noch ungestalteten Abschnitte. Sie zeigen,
+// dass Inhalte und Sprachumschaltung funktionieren, und werden nach und nach gestaltet.
+import Hero from './Hero.astro';
 import Intro from './Intro.astro';
 import { t, type FocusAreaId, type Locale } from '../i18n/ui';
 import { getFeaturedProjects } from '../lib/projects';
@@ -21,23 +18,7 @@ const focusAreaIds = Object.keys(dict.focusAreas.items) as FocusAreaId[];
 
 <Intro locale={locale} />
 
-<header class="site-header">
-  <a class="site-mark" href={locale === 'de' ? '/' : '/en/'} aria-label="Cong Son Nguyen">
-    <CsMark />
-  </a>
-  <strong>Cong Son Nguyen</strong>
-  <LanguageToggle locale={locale} />
-</header>
-
-<main>
-  <section>
-    <h1>Cong Son Nguyen</h1>
-    <p>{dict.hero.role}</p>
-    <p>{dict.hero.tagline}</p>
-    <p>{dict.hero.location} · {dict.hero.availability}</p>
-    <Image src={portrait} alt="Cong Son Nguyen" width={240} />
-  </section>
-
+<Hero locale={locale}>
   <section>
     <h2>{dict.focusAreas.heading}</h2>
     <p>{dict.focusAreas.intro}</p>
@@ -51,7 +32,7 @@ const focusAreaIds = Object.keys(dict.focusAreas.items) as FocusAreaId[];
     }
   </section>
 
-  <section>
+  <section id={dict.projects.pathSegment}>
     <h2>{dict.projects.heading}</h2>
     {
       projects.map((p) => (
@@ -67,7 +48,7 @@ const focusAreaIds = Object.keys(dict.focusAreas.items) as FocusAreaId[];
     }
   </section>
 
-  <section>
+  <section id={dict.about.pathSegment}>
     <h2>{dict.about.heading}</h2>
     <p>{dict.about.text}</p>
   </section>
@@ -76,18 +57,10 @@ const focusAreaIds = Object.keys(dict.focusAreas.items) as FocusAreaId[];
     <h2>{dict.contact.heading}</h2>
     <p>{dict.contact.text}</p>
   </section>
-</main>
+</Hero>
 
 <style>
-  .site-header {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    padding: 1.25rem 1.5rem;
-  }
-
-  .site-mark {
-    display: block;
-    line-height: 0;
+  section {
+    padding: 1rem 1.5rem;
   }
 </style>
