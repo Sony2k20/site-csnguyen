@@ -1,7 +1,7 @@
 # Statischer Astro-Build (kein Adapter), ausgeliefert von nginx.
 # Gebaut wird in der CI aus dem Commit, nicht aus dem Working Tree: lokal
 # lägen sonst uncommittete Entwürfe mit im Image.
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
