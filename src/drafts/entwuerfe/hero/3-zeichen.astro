@@ -1,0 +1,264 @@
+---
+// Entwurf 3: Zeichen. C und S als lackierte Teile, die einrasten.
+import '@fontsource-variable/archivo/standard.css';
+import HeroDraft from './_lib/HeroDraft.astro';
+---
+
+<HeroDraft
+  slug="3-zeichen"
+  night={['#2c1110', '#210d0c', '#170908', '#0f0606']}
+  lit="#5a1f1a"
+  light={['#ffd9c2', '#e8391f']}
+  ink="#fbeee6"
+  accent="#fbeee6"
+  onAccent="#1a0706"
+  logo={['#ffe3d3', '#ff8d66', '#e8391f', '#8e170f']}
+>
+  <canvas data-art aria-hidden="true"></canvas>
+  <main class="z">
+    <h1 class="z__name">
+      <span data-in="word">Cong</span><br /><span data-in="word">Son</span><br /><span data-in="word">Nguyen</span>
+    </h1>
+    <p class="z__role" data-in="ui">Software Engineer in Dresden. Ich baue Anwendungen und die Plattformen, auf denen sie laufen.</p>
+    <div class="actions" data-in="ui">
+      <a class="btn" href="mailto:hallo@csnguyen.de">Projekt anfragen</a>
+      <a class="link" href="/#projekte">Projekte ansehen</a>
+    </div>
+    <p class="z__free" data-in="ui">Frei für Projekte ab Q1 2027</p>
+  </main>
+</HeroDraft>
+
+<script>
+  import * as THREE from 'three';
+  import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+  import gsap from 'gsap';
+  import { C_LINE, CENTER_Y, S_LINE, SLANT, type Pt } from './_lib/mark';
+  import { createRenderer, fit, random, studio } from './_lib/three-kit';
+  import { enterUi, loop, pointer, stage } from './_lib/stage';
+
+  const canvas = document.querySelector<HTMLCanvasElement>('[data-art]')!;
+  const text = document.querySelector<HTMLElement>('.z')!;
+  const free = document.querySelector<HTMLElement>('.z__free')!;
+  const renderer = createRenderer(canvas);
+  const state = { t: 0, light: 0.2, sweep: -1.6 };
+
+  const WIDTH = 8.4;
+  const BEVEL = 1.25;
+
+  /** Stück einer Linie zwischen zwei Längenanteilen. */
+  function cut(line: Pt[], from: number, to: number): Pt[] {
+    const lengths = [0];
+    for (let i = 1; i < line.length; i++) {
+      lengths.push(lengths[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
+    }
+    const total = lengths[lengths.length - 1];
+    const point = (d: number): Pt => {
+      const i = Math.max(1, lengths.findIndex((l) => l >= d - 1e-6));
+      const k = (d - lengths[i - 1]) / (lengths[i] - lengths[i - 1] || 1);
+      return [line[i - 1][0] + (line[i][0] - line[i - 1][0]) * k, line[i - 1][1] + (line[i][1] - line[i - 1][1]) * k];
+    };
+    // An den Enden Platz für die Fase lassen, damit sich die Teile gerade berühren.
+    const [a, b] = [from * total + BEVEL, to * total - BEVEL];
+    return [point(a), ...line.filter((_, i) => lengths[i] > a + 1e-3 && lengths[i] < b - 1e-3), point(b)];
+  }
+
+  /** Umriss eines Strichs der Breite w. */
+  function outline(line: Pt[], w: number): Pt[] {
+    const left: Pt[] = [];
+    const right: Pt[] = [];
+    line.forEach(([x, y], i) => {
+      const [ax, ay] = line[Math.max(0, i - 1)];
+      const [bx, by] = line[Math.min(line.length - 1, i + 1)];
+      const l = Math.hypot(bx - ax, by - ay);
+      const [tx, ty] = [(bx - ax) / l, (by - ay) / l];
+      left.push([x - (ty * w) / 2, y + (tx * w) / 2]);
+      right.push([x + (ty * w) / 2, y - (tx * w) / 2]);
+    });
+    return [...left, ...right.reverse()];
+  }
+
+  if (renderer) {
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 400);
+    renderer.toneMappingExposure = 1.05;
+    scene.environment = studio(
+      renderer,
+      [
+        { color: '#ffffff', power: 9, size: [3, 9], position: [-7, 3, 5] },
+        { color: '#fff0e4', power: 5, size: [9, 1.6], position: [1, 8, 3] },
+        { color: '#ffb59a', power: 4, size: [1.2, 9], position: [8, 0, 2] },
+        { color: '#ff3a1c', power: 2, size: [8, 5], position: [0, -8, -2] },
+      ],
+      '#1b0706',
+    );
+    const key = new THREE.DirectionalLight('#fff4ec', 1.6);
+    key.position.set(-30, 60, 70);
+    scene.add(key);
+
+    const mark = new THREE.Group();
+    scene.add(mark);
+    const material = new THREE.MeshPhysicalMaterial({
+      color: '#d92a12',
+      roughness: 0.36,
+      clearcoat: 1,
+      clearcoatRoughness: 0.05,
+    });
+    const rnd = random(5);
+    const parts: { mesh: THREE.Mesh; from: THREE.Vector3; spin: THREE.Vector3; delay: number }[] = [];
+    const add = (line: Pt[], cuts: number[], z: number, delay: number) => {
+      for (let i = 0; i < cuts.length - 1; i++) {
+        const ring = outline(cut(line, cuts[i], cuts[i + 1]), WIDTH - 2 * BEVEL);
+        const shape = new THREE.Shape(
+          ring.map(([x, y]) => new THREE.Vector2(x - 30.5 + SLANT * (CENTER_Y - y), CENTER_Y - y)),
+        );
+        const geometry = toCreasedNormals(
+          new THREE.ExtrudeGeometry(shape, {
+            depth: 10,
+            bevelEnabled: true,
+            bevelThickness: BEVEL,
+            bevelSize: BEVEL,
+            bevelSegments: 12,
+          }),
+          0.05,
+        );
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.position.z = z;
+        mark.add(mesh);
+        const angle = rnd() * Math.PI * 2;
+        parts.push({
+          mesh,
+          from: new THREE.Vector3(Math.cos(angle) * (50 + rnd() * 40), Math.sin(angle) * (40 + rnd() * 30), 95 + rnd() * 70),
+          spin: new THREE.Vector3((rnd() - 0.5) * 4, (rnd() - 0.5) * 4, (rnd() - 0.5) * 3),
+          delay: delay + i * 0.09,
+        });
+        mesh.userData.z = z;
+      }
+    };
+    add(C_LINE, [0, 0.13, 0.5, 0.87, 1], -5, 0);
+    add(S_LINE, [0, 0.11, 0.5, 0.89, 1], -5, 0.16);
+
+    const layout = () => {
+      fit(renderer, camera, canvas);
+      const portrait = matchMedia('(max-width: 720px), (max-aspect-ratio: 9/10)').matches;
+      if (portrait) {
+        // Das Zeichen füllt den Platz zwischen Menü und Text.
+        const [top, height] = [text.offsetTop, canvas.clientHeight];
+        const space = free.offsetTop - 14;
+        camera.position.set(0, 0, 300);
+        mark.position.set(-1, (0.5 - (top + space / 2) / height) * 138.5, 0);
+        mark.scale.setScalar(Math.min(1, camera.aspect * 1.77, space / height / 0.4));
+      } else {
+        camera.position.set(0, 0, 168);
+        mark.position.set(22 + Math.max(0, camera.aspect - 1.4) * 10, 1, 0);
+        mark.scale.setScalar(0.92);
+      }
+    };
+    layout();
+    document.fonts.ready.then(layout);
+    new ResizeObserver(layout).observe(canvas);
+
+    const ease = gsap.parseEase('expo.out');
+    loop(canvas, (time) => {
+      for (const p of parts) {
+        const k = 1 - ease(gsap.utils.clamp(0, 1, (state.t - p.delay) / 1.4));
+        p.mesh.visible = state.t > p.delay;
+        p.mesh.position.set(p.from.x * k, p.from.y * k, p.mesh.userData.z + p.from.z * k);
+        p.mesh.rotation.set(p.spin.x * k, p.spin.y * k, p.spin.z * k);
+      }
+      mark.rotation.y = -0.46 + pointer.x * 0.22 + Math.sin(time * 0.35) * 0.06;
+      mark.rotation.x = 0.16 + pointer.y * 0.12 + Math.cos(time * 0.28) * 0.03;
+      scene.environmentRotation.set(0, state.sweep + pointer.x * 0.35 + Math.sin(time * 0.2) * 0.12, 0);
+      scene.environmentIntensity = state.light;
+      key.intensity = 1.6 * state.light;
+      renderer.render(scene, camera);
+    });
+  }
+
+  stage(document.fonts.load('850 100px "Archivo Variable"'), (tl) => {
+    tl.fromTo(state, { t: 0 }, { t: 2, duration: 2, ease: 'none' }, 0);
+    tl.fromTo(state, { light: 0.08 }, { light: 1, duration: 1.6, ease: 'power2.inOut' }, 0.5);
+    // Nach dem Einrasten zieht das Studiolicht einmal über den Lack.
+    tl.fromTo(state, { sweep: -2.4 }, { sweep: 0, duration: 2.5, ease: 'power3.out' }, 0.5);
+    tl.fromTo(
+      '[data-in="word"]',
+      { autoAlpha: 0, x: -50 },
+      { autoAlpha: 1, x: 0, duration: 1, ease: 'expo.out', stagger: 0.14 },
+      0.95,
+    );
+    enterUi(tl, 1.75);
+  });
+</script>
+
+<style>
+  :global(.hero-3-zeichen) {
+    --btn-radius: 14px;
+    font-family: 'Archivo Variable', sans-serif;
+    font-stretch: 112%;
+    background: radial-gradient(60% 75% at 70% 50%, #5a130b 0%, #2a0b08 48%, #0f0606 100%);
+  }
+
+  .z {
+    position: absolute;
+    inset: 76px var(--edge) 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    pointer-events: none;
+  }
+
+  .z a {
+    pointer-events: auto;
+  }
+
+  .z__name {
+    margin-left: -0.05em !important;
+    font-size: min(6.4vw, 15vh);
+    font-weight: 850;
+    font-stretch: 125%;
+    line-height: 0.92;
+    letter-spacing: -0.02em;
+    text-transform: uppercase;
+  }
+
+  .z__name span {
+    display: inline-block;
+  }
+
+  .z__role {
+    max-width: 31em;
+    margin: 28px 0 30px !important;
+    line-height: 1.5;
+  }
+
+  .z__free {
+    margin-top: 26px !important;
+    color: #ff9e7c;
+    font-weight: 500;
+  }
+
+  @media (max-width: 720px), (max-aspect-ratio: 9/10) {
+    :global(.hero-3-zeichen) {
+      font-stretch: 100%;
+    }
+
+    .z {
+      inset: 64px var(--edge) 20px;
+      justify-content: flex-end;
+    }
+
+    .z__name {
+      font-size: min(15.8vw, 14vh);
+    }
+
+    .z__role {
+      margin: 14px 0 18px !important;
+    }
+
+    .z__free {
+      order: -1;
+      margin: 0 0 8px !important;
+    }
+  }
+</style>

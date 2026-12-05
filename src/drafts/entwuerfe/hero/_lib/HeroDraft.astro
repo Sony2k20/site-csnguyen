@@ -1,0 +1,489 @@
+---
+// Rahmen für alle Hero-Entwürfe: Ladebildschirm in den Farben des Entwurfs,
+// Navigation und die Leiste zum Umschalten. Nicht verlinkt, nur zum Vergleichen.
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import { MONO_GRADIENT, monoMarkSvg, monoOutlineSvg } from '../../../../lib/monogram';
+import { archived, drafts, type DraftSlug } from './drafts';
+
+interface Props {
+  slug: DraftSlug;
+  /** Grund von oben nach unten; der letzte Ton ist zugleich der Grund des Heros */
+  night: readonly [string, string, string, string];
+  /** Kontur beim Aufleuchten */
+  lit: string;
+  /** Lichtfleck: heller Kern, Ausläufer */
+  light: readonly [string, string];
+  ink: string;
+  accent: string;
+  onAccent: string;
+  /** Verlauf des Header-Logos von oben nach unten */
+  logo: readonly [string, string, string, string];
+}
+
+const { slug, night, lit, light, ink, accent, onAccent, logo } = Astro.props;
+const index = drafts.findIndex((d) => d.slug === slug);
+const draft = drafts[index];
+const title = draft
+  ? `${draft.name} – Hero-Entwurf ${draft.label}`
+  : `${archived.find((d) => d.slug === slug)?.name} – alter Hero-Entwurf`;
+const outline = `url("data:image/svg+xml,${encodeURIComponent(monoOutlineSvg('#212020'))}")`;
+const mark = MONO_GRADIENT.reduce((svg, stop, i) => svg.replaceAll(stop.color, logo[i]), monoMarkSvg('mark', 1.7));
+const vars = {
+  '--n1': night[0],
+  '--n2': night[1],
+  '--n3': night[2],
+  '--n4': night[3],
+  '--lit': lit,
+  '--light-a': light[0],
+  '--light-b': light[1],
+  '--ink': ink,
+  '--accent': accent,
+  '--on-accent': onAccent,
+  '--cs-outline': outline,
+};
+const step = (n: number) => `/entwuerfe/hero/${drafts[(Math.max(index, 0) + n + drafts.length) % drafts.length].slug}`;
+---
+
+<BaseLayout locale="de" title={title}>
+  <Fragment slot="head">
+    <meta name="robots" content="noindex" />
+    <script is:inline>
+      document.documentElement.classList.add('js');
+      // Falls der Auftritt nie startet, trotzdem alles zeigen.
+      setTimeout(function () {
+        if (!document.documentElement.classList.contains('is-staged')) document.documentElement.classList.remove('js');
+      }, 9000);
+    </script>
+  </Fragment>
+
+  <div class="draft" style={vars}>
+    <div class="loader" data-loader aria-hidden="true">
+      <div class="loader__logo" data-loader-logo>
+        <div class="loader__glow"></div>
+        <div class="loader__line"></div>
+      </div>
+    </div>
+    <script is:inline>
+      (function () {
+        var loader = document.currentScript.previousElementSibling;
+        var started = false;
+        var start = function () {
+          if (started) return;
+          started = true;
+          requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+              loader.classList.add('is-ready');
+              loader.dispatchEvent(new Event('cs-loader-ready'));
+            });
+          });
+        };
+        try {
+          var value = getComputedStyle(loader).getPropertyValue('--cs-outline');
+          var img = new Image();
+          img.src = value.slice(value.indexOf('"') + 1, value.lastIndexOf('"'));
+          img.decode().then(start, start);
+        } catch (e) {
+          start();
+        }
+        setTimeout(start, 700);
+      })();
+    </script>
+
+    <div class:list={['hero', `hero-${slug}`]}>
+      <header class="top" data-in="nav">
+        <a class="top__mark" href="/" aria-label="Cong Son Nguyen, Startseite" set:html={mark} />
+        <nav class="top__nav" aria-label="Hauptnavigation">
+          <a href="/#projekte">Projekte</a>
+          <a href="/#ueber-mich">Über mich</a>
+          <a class="top__lang" href="/en/" lang="en" aria-label="Switch to English">EN</a>
+        </nav>
+      </header>
+      <slot />
+    </div>
+
+    <nav class="bar" aria-label="Entwürfe wechseln">
+      <a class="bar__all" href="/entwuerfe/hero/">Alle</a>
+      <ol>
+        {
+          drafts.map((d, i) => (
+            <li class:list={[{ bar__gap: i > 0 && drafts[i - 1].round !== d.round }]}>
+              <a href={`/entwuerfe/hero/${d.slug}`} aria-current={d.slug === slug ? 'page' : undefined}>
+                {d.label}
+                <span>{d.name}</span>
+              </a>
+            </li>
+          ))
+        }
+      </ol>
+      <button type="button" data-replay>Nochmal</button>
+    </nav>
+  </div>
+
+  <script is:inline define:vars={{ prev: step(-1), next: step(1) }}>
+    document.querySelector('[data-replay]').addEventListener('click', function () {
+      location.href = location.pathname;
+    });
+    addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === 'ArrowRight') location.href = next;
+      if (e.key === 'ArrowLeft') location.href = prev;
+    });
+  </script>
+</BaseLayout>
+
+<style is:global>
+  :root {
+    --bar: 40px;
+    --edge: clamp(20px, 3.4vw, 60px);
+  }
+
+  html,
+  body {
+    margin: 0;
+    background: #0a0a0a;
+  }
+
+  astro-dev-toolbar {
+    display: none;
+  }
+
+  .draft *,
+  .draft *::before,
+  .draft *::after {
+    box-sizing: border-box;
+  }
+
+  .draft a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .draft :is(a, button):focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 4px;
+  }
+
+  .hero {
+    position: relative;
+    height: calc(100svh - var(--bar));
+    min-height: 600px;
+    overflow: hidden;
+    color: var(--ink);
+    background: var(--n4);
+    font-size: 17px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .js .hero [data-in] {
+    visibility: hidden;
+  }
+
+  .hero canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .hero h1,
+  .hero p {
+    margin: 0;
+    text-wrap: balance;
+  }
+
+  .top {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 76px;
+    padding: 0 var(--edge);
+  }
+
+  .top__mark {
+    display: block;
+    width: 48px;
+    height: 48px;
+    margin-left: -7px;
+  }
+
+  .top__mark svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .top__nav {
+    display: flex;
+    align-items: center;
+    gap: clamp(18px, 2.2vw, 34px);
+    font-size: 16px;
+    font-weight: 550;
+  }
+
+  .top__nav a,
+  .link {
+    position: relative;
+    padding: 10px 0;
+  }
+
+  .top__nav a::after,
+  .link::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 7px;
+    left: 0;
+    height: 1.5px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  .link::after {
+    transform: scaleX(1);
+  }
+
+  .top__nav a:hover::after {
+    transform: scaleX(1);
+  }
+
+  .link:hover::after {
+    animation: redraw 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  @keyframes redraw {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 28px;
+    font-weight: 600;
+  }
+
+  .draft .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 54px;
+    padding: 0 28px;
+    border-radius: var(--btn-radius, 999px);
+    color: var(--on-accent);
+    background: var(--accent);
+    transition:
+      transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1),
+      filter 0.25s;
+  }
+
+  .btn:hover {
+    filter: brightness(1.08);
+    transform: translateY(-2px);
+  }
+
+  .btn:active {
+    transform: translateY(1px) scale(0.985);
+  }
+
+  /* Leiste zum Vergleichen, gehört nicht zum Entwurf. */
+  .bar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    height: var(--bar);
+    padding: 0 14px;
+    color: #b9b9b9;
+    background: #0a0a0a;
+    font: 500 13px/1 system-ui, sans-serif;
+  }
+
+  .bar ol {
+    display: flex;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .bar :is(a, button) {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    height: 30px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 6px;
+    color: inherit;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .bar :is(a, button):hover {
+    color: #fff;
+  }
+
+  .bar__gap {
+    margin-left: 18px;
+    padding-left: 18px;
+    border-left: 1px solid #333;
+  }
+
+  .bar [aria-current] {
+    color: #fff;
+    background: #2a2a2a;
+  }
+
+  @media (max-width: 720px) {
+    .hero {
+      font-size: 16px;
+    }
+
+    .top {
+      height: 64px;
+    }
+
+    .actions {
+      column-gap: 20px;
+    }
+
+    .draft .btn {
+      padding: 0 22px;
+    }
+
+    .bar ol span {
+      display: none;
+    }
+
+    .bar :is(a, button) {
+      padding: 0 8px;
+    }
+
+    .bar__gap {
+      margin-left: 6px;
+      padding-left: 6px;
+    }
+  }
+
+  /* Ladebildschirm, Form und Takt wie in src/components/Intro.astro. */
+  .loader {
+    display: none;
+  }
+
+  .js .loader {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(189deg, var(--n1) 0.55%, var(--n2) 30.38%, var(--n3) 65.19%, var(--n4) 100%);
+  }
+
+  .loader__logo {
+    position: relative;
+    width: clamp(140px, 9vw, 200px);
+    aspect-ratio: 1;
+    visibility: hidden;
+  }
+
+  .loader.is-ready .loader__logo {
+    visibility: visible;
+  }
+
+  .loader__glow {
+    position: absolute;
+    inset: 0;
+    opacity: 0.2;
+    background: var(--cs-outline) center / contain no-repeat;
+    filter: drop-shadow(0 0 6px var(--lit));
+  }
+
+  .loader__line {
+    position: absolute;
+    inset: 0;
+    isolation: isolate;
+    background: var(--n1);
+    -webkit-mask: var(--cs-outline) center / contain no-repeat;
+    mask: var(--cs-outline) center / contain no-repeat;
+  }
+
+  .loader__line::after {
+    content: '';
+    position: absolute;
+    top: -40%;
+    left: -40%;
+    z-index: -1;
+    width: 38%;
+    height: 80%;
+    background: linear-gradient(232deg, var(--light-a) 20%, var(--light-b) 70%);
+    filter: blur(9px);
+    transform: skew(-45deg, 45deg);
+  }
+
+  .loader.is-ready .loader__glow {
+    animation: loader-glow 2.2s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite both;
+  }
+
+  .loader.is-ready .loader__line {
+    animation: loader-tone 2.2s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite both;
+  }
+
+  .loader.is-ready .loader__line::after {
+    animation: loader-sweep 2.2s cubic-bezier(0.77, 0, 0.175, 1) infinite both;
+  }
+
+  @keyframes loader-glow {
+    0%,
+    22%,
+    92%,
+    100% {
+      opacity: 0.2;
+    }
+    42% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes loader-tone {
+    0%,
+    22%,
+    92%,
+    100% {
+      background: var(--n1);
+    }
+    42% {
+      background: var(--lit);
+    }
+  }
+
+  @keyframes loader-sweep {
+    0% {
+      top: -40%;
+      left: -40%;
+    }
+    92%,
+    100% {
+      top: 80%;
+      left: 105%;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .js .loader {
+      display: none;
+    }
+  }
+</style>

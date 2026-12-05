@@ -1,0 +1,118 @@
+---
+// Aufbau aus Entwurf 2: Name oben über die ganze Breite, ein Objekt in der Mitte,
+// Text unten links, Buttons unten rechts. Das Objekt zeichnet der Entwurf ins Canvas.
+import '@fontsource-variable/bricolage-grotesque/standard.css';
+---
+
+<main class="f">
+  <h1 class="f__name"><span data-in="word">Cong</span> <span data-in="word">Son</span> <span data-in="word">Nguyen</span></h1>
+  <canvas data-art aria-hidden="true"></canvas>
+  <div class="f__left">
+    <p class="f__role" data-in="ui">Software Engineer in&nbsp;Dresden</p>
+    <p data-in="ui">Ich baue Anwendungen und die Plattformen, auf denen sie laufen.</p>
+  </div>
+  <div class="f__right">
+    <p class="f__free" data-in="ui">Frei für Projekte ab Q1 2027</p>
+    <div class="actions" data-in="ui">
+      <a class="btn" href="mailto:hallo@csnguyen.de">Projekt anfragen</a>
+      <a class="link" href="/#projekte">Projekte ansehen</a>
+    </div>
+  </div>
+</main>
+
+<style>
+  :global(.hero:has(.f)) {
+    font-family: 'Bricolage Grotesque Variable', sans-serif;
+  }
+
+  .f__name {
+    position: absolute;
+    top: 86px;
+    left: calc(var(--edge) - 0.022em);
+    width: max-content;
+    font-weight: 800;
+    line-height: 0.95;
+    letter-spacing: -0.035em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    /* Sonst ändert die Schrift beim Skalieren ihre Breite. */
+    font-variation-settings: 'opsz' 96;
+  }
+
+  .f__name span {
+    display: inline-block;
+  }
+
+  .f__left,
+  .f__right {
+    position: absolute;
+    z-index: 2;
+    bottom: clamp(24px, 5vh, 48px);
+    display: grid;
+    gap: 14px;
+    max-width: 330px;
+  }
+
+  .f__left {
+    left: var(--edge);
+  }
+
+  .f__right {
+    right: var(--edge);
+    justify-items: end;
+  }
+
+  .f__role {
+    font-size: clamp(24px, 2.1vw, 32px);
+    font-weight: 700;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+  }
+
+  .f__free {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .f__right .actions {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  @media (max-width: 720px), (max-aspect-ratio: 9/10) {
+    /* Das Objekt läuft aus, bevor der Text beginnt. */
+    canvas {
+      mask-image: linear-gradient(to top, transparent 208px, #000 350px);
+    }
+
+    .f__name {
+      top: 72px;
+    }
+
+    .f__name span:last-child {
+      display: block;
+    }
+
+    .f__left,
+    .f__right {
+      right: var(--edge);
+      left: var(--edge);
+      max-width: none;
+      gap: 8px;
+    }
+
+    .f__left {
+      bottom: 138px;
+    }
+
+    .f__right {
+      bottom: 20px;
+      justify-items: start;
+    }
+
+    .f__right .actions {
+      flex-direction: row;
+      align-items: center;
+    }
+  }
+</style>

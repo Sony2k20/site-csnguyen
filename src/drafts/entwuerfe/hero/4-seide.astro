@@ -1,0 +1,227 @@
+---
+// Entwurf 4: Seide. Der Name füllt den Bildschirm, in den Buchstaben fließt Farbe.
+import '@fontsource-variable/archivo/standard.css';
+import HeroDraft from './_lib/HeroDraft.astro';
+---
+
+<HeroDraft
+  slug="4-seide"
+  night={['#141a2b', '#0f1422', '#0a0e18', '#07090f']}
+  lit="#26345e"
+  light={['#f1f6fc', '#2350ee']}
+  ink="#f1f6fc"
+  accent="#ff6521"
+  onAccent="#160802"
+  logo={['#f1f6fc', '#9cc4fb', '#2a55ee', '#152a86']}
+>
+  <canvas data-art aria-hidden="true"></canvas>
+  <main class="t">
+    <h1 class="t__name">Cong Son Nguyen</h1>
+    <div class="t__space" data-area></div>
+    <div class="t__row">
+      <p data-in="ui"><strong>Software Engineer in Dresden.</strong> Ich baue Anwendungen und die Plattformen, auf denen sie laufen.</p>
+      <p class="t__free" data-in="ui">Frei für Projekte ab Q1 2027</p>
+      <div class="actions" data-in="ui">
+        <a class="link" href="/#projekte">Projekte ansehen</a>
+        <a class="btn" href="mailto:hallo@csnguyen.de">Projekt anfragen</a>
+      </div>
+    </div>
+  </main>
+</HeroDraft>
+
+<script>
+  import { createShader, rgb } from './_lib/gl';
+  import { seideFrag } from './_lib/seide.frag';
+  import { enterUi, loop, pointer, stage } from './_lib/stage';
+
+  const canvas = document.querySelector<HTMLCanvasElement>('[data-art]')!;
+  const area = document.querySelector<HTMLElement>('[data-area]')!;
+  const shader = createShader(canvas, seideFrag);
+  const letters = Array.from({ length: 14 }, () => ({ scale: 1, alpha: 0, light: 1 }));
+  const mask = document.createElement('canvas');
+  const ctx = mask.getContext('2d')!;
+  const stretches = ['extra-condensed', 'condensed', 'semi-condensed', 'normal', 'semi-expanded', 'expanded'];
+  const font = (stretch: string, size: number) => `${stretch} 900 ${size}px "Archivo Variable"`;
+  let texture: WebGLTexture | null = null;
+
+  function layout() {
+    if (!shader) return;
+    shader.fit();
+    shader.set('uDpr', shader.dpr);
+    const host = canvas.getBoundingClientRect();
+    const r = area.getBoundingClientRect();
+    const box = { x: r.left - host.left, y: r.top - host.top, w: r.width, h: r.height };
+    const lines = box.w / box.h < 1 ? ['CONG', 'SON', 'NGUYEN'] : ['CONG SON', 'NGUYEN'];
+    const gap = Math.max(10, box.h * 0.035);
+
+    // Beide Zeilen laufen über die volle Breite. Gesucht ist die Schriftbreite,
+    // bei der sie zusammen auch die Höhe am besten füllen.
+    const measure = (stretch: string) =>
+      lines.map((line) => {
+        ctx.font = font(stretch, 200);
+        const m = ctx.measureText(line);
+        const size = (box.w / (m.actualBoundingBoxLeft + m.actualBoundingBoxRight)) * 200;
+        ctx.font = font(stretch, size);
+        const h = ctx.measureText('H').actualBoundingBoxAscent;
+        return { line, size, h };
+      });
+    const free = box.h - gap * (lines.length - 1);
+    const total = (s: string) => measure(s).reduce((sum, l) => sum + l.h, 0);
+    const stretch = stretches.reduce((best, s) =>
+      Math.abs(Math.log(total(s) / free)) < Math.abs(Math.log(total(best) / free)) ? s : best,
+    );
+    const set = measure(stretch);
+    const squeeze = Math.min(1.25, Math.max(0.72, free / total(stretch)));
+
+    const k = shader.dpr;
+    mask.width = Math.round(host.width * k);
+    mask.height = Math.round(host.height * k);
+    ctx.fillStyle = '#fff';
+    const boxes = new Array<number>(56).fill(0);
+    let n = 0;
+    const used = set.reduce((sum, l) => sum + l.h * squeeze, 0) + gap * (lines.length - 1);
+    let y = box.y + (box.h - used) / 2;
+    for (const { line, size, h } of set) {
+      const height = h * squeeze;
+      ctx.font = font(stretch, size);
+      const left = ctx.measureText(line).actualBoundingBoxLeft;
+      ctx.setTransform(k, 0, 0, k * squeeze, (box.x + left) * k, (y + height) * k);
+      ctx.fillText(line, 0, 0);
+      [...line].forEach((char, i) => {
+        if (char === ' ') return;
+        // Grenze zwischen zwei Buchstaben: Mitte der gemessenen Positionen.
+        const from = ctx.measureText(line.slice(0, i)).width;
+        const to = ctx.measureText(line.slice(0, i + 1)).width;
+        const pad = size * 0.03;
+        boxes.splice(n * 4, 4, box.x + left + from - (i ? 0 : pad), y - pad, to - from + (i === line.length - 1 ? pad * 2 : 0) + (i ? 0 : pad), height + pad * 2);
+        n++;
+      });
+      y += height + gap;
+    }
+    shader.set('uSize', [host.width, host.height]);
+    shader.set('uBox', boxes, 4);
+    const { gl } = shader;
+    if (!texture) {
+      shader.texture('uMask', mask);
+      texture = gl.getParameter(gl.TEXTURE_BINDING_2D) as WebGLTexture;
+    } else {
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mask);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    }
+  }
+
+  const ready = document.fonts.load('900 100px "Archivo Variable"').then(() => {
+    if (!shader) {
+      document.querySelector('.t__name')?.classList.add('is-visible');
+      return;
+    }
+    shader.set('uBg', rgb('#07090f'));
+    layout();
+    new ResizeObserver(layout).observe(canvas);
+    loop(canvas, (time) => {
+      shader.set('uTime', time);
+      shader.set('uPointer', [pointer.x, pointer.y]);
+      shader.set('uLetter', letters.flatMap((l) => [l.scale, l.alpha, l.light, 0]), 4);
+      shader.draw();
+    });
+  });
+
+  stage(ready, (tl) => {
+    const order = [3, 0, 6, 1, 5, 2, 4, 9, 7, 12, 8, 11, 10, 13];
+    letters.forEach((l, i) => {
+      const at = order.indexOf(i) * 0.055;
+      tl.fromTo(l, { scale: 3.6 + (i % 4) * 0.6 }, { scale: 1, duration: 1.5, ease: 'expo.out' }, at);
+      tl.fromTo(l, { alpha: 0 }, { alpha: 1, duration: 0.5, ease: 'power1.out' }, at);
+      tl.fromTo(l, { light: 0.08 }, { light: 0.4, duration: 0.8, ease: 'power1.inOut' }, at);
+      tl.to(l, { light: 1, duration: 0.9, ease: 'power2.inOut' }, 1.25 + order.indexOf(i) * 0.025);
+    });
+    enterUi(tl, 1.75);
+  });
+</script>
+
+<style>
+  :global(.hero-4-seide) {
+    --btn-radius: 4px;
+    font-family: 'Archivo Variable', sans-serif;
+  }
+
+  .t {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: clamp(18px, 3.4vh, 32px);
+    padding: 84px var(--edge) clamp(20px, 3.4vh, 32px);
+  }
+
+  /* Den Namen zeichnet die Grafikfläche. Der Text bleibt für Vorlesen und ohne WebGL. */
+  .t__name {
+    position: absolute;
+    top: 50%;
+    left: var(--edge);
+    opacity: 0;
+    font-size: 12vw;
+    font-weight: 900;
+    line-height: 0.9;
+    text-transform: uppercase;
+    translate: 0 -50%;
+    pointer-events: none;
+  }
+
+  .t__name.is-visible {
+    opacity: 1;
+  }
+
+  .t__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 32px;
+  }
+
+  .t__row p:first-child {
+    max-width: 25em;
+  }
+
+  .t__row .actions {
+    justify-content: flex-end;
+  }
+
+  .t__free {
+    color: #ff8a55;
+    font-weight: 600;
+  }
+
+  @media (max-width: 1000px) {
+    .t__row {
+      grid-template-columns: 1fr auto;
+    }
+
+    .t__free {
+      display: none;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .t {
+      padding-top: 70px;
+    }
+
+    .t__row {
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    .t__free {
+      display: block;
+      order: -1;
+    }
+
+    .t__row .actions {
+      flex-direction: row-reverse;
+      justify-content: flex-end;
+    }
+  }
+</style>

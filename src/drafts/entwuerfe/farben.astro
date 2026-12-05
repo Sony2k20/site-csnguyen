@@ -1,0 +1,478 @@
+---
+// Entwurfsseite: Farbkombinationen für Ladebildschirm und Logo. Nicht verlinkt.
+// Form, Takt und Ablauf sind dieselben wie in src/components/Intro.astro, nur die Farben wechseln.
+// Die Hintergründe behalten die Helligkeitskurve des jetzigen Nachtblaus, nur der Farbton wandert.
+import { MONO_GRADIENT, monoMarkSvg, monoOutlineSvg } from '../../lib/monogram';
+
+interface Palette {
+  name: string;
+  note: string;
+  /** Hintergrund von oben nach unten; der erste Ton ist zugleich die ruhende Kontur */
+  night: [string, string, string, string];
+  /** Kontur beim Aufleuchten und ihr Schein */
+  lit: string;
+  /** Lichtfleck: heller Kern, Ausläufer */
+  light: [string, string];
+  /** Verlauf des Header-Logos von oben nach unten */
+  logo: [string, string, string, string];
+}
+
+const current: Palette = {
+  name: 'Jetzt',
+  note: 'Zum Vergleich: Rosa und Lila, im Logo ein Sonnenuntergang.',
+  night: ['#1f1f38', '#18182d', '#111222', '#0c0d1b'],
+  lit: '#38365d',
+  light: ['#ffb2c6', '#988bd0'],
+  logo: ['#ffd59e', '#ff9b8f', '#e46fb0', '#7b5be0'],
+};
+
+const palettes: Palette[] = [
+  {
+    name: 'Lavendelgrau',
+    note: 'Am nächsten an jetzt, nur ohne Rosa.',
+    night: ['#1e2036', '#17192b', '#111221', '#0c0d1a'],
+    lit: '#35385b',
+    light: ['#d6d8f5', '#7c86c4'],
+    logo: ['#e6e6f8', '#c0c4ec', '#939bd6', '#6470b4'],
+  },
+  {
+    name: 'Mondlicht',
+    note: 'Silber auf Nachtgrau, fast ohne Farbe.',
+    night: ['#1e222f', '#171a25', '#11131c', '#0c0e16'],
+    lit: '#353b4f',
+    light: ['#f3f4f8', '#98a1b8'],
+    logo: ['#eef0f5', '#cfd5e1', '#a0a9be', '#6d778f'],
+  },
+  {
+    name: 'Eisblau',
+    note: 'Kühl und klar, ein einziger Blauton.',
+    night: ['#162239', '#101a2e', '#0c1422', '#080e1b'],
+    lit: '#283b5e',
+    light: ['#c9eeff', '#5b9fd8'],
+    logo: ['#d9f3ff', '#a0d8f5', '#62abde', '#3a79b8'],
+  },
+  {
+    name: 'Kobalt',
+    note: 'Sattes Blau, technisch und kräftig.',
+    night: ['#17203e', '#121932', '#0d1226', '#080d1e'],
+    lit: '#2b3867',
+    light: ['#a9c1ff', '#3f63e6'],
+    logo: ['#c6d5ff', '#8fabff', '#5479f5', '#2f4cc4'],
+  },
+  {
+    name: 'Polarlicht',
+    note: 'Grünes Leuchten am nachtblauen Himmel.',
+    night: ['#102437', '#0c1c2c', '#091521', '#050f1a'],
+    lit: '#203e5b',
+    light: ['#d0f9b4', '#3dba8e'],
+    logo: ['#d3f7b8', '#8fe3a4', '#45ba92', '#2a7f7c'],
+  },
+  {
+    name: 'Sand und Petrol',
+    note: 'Warmes Licht, kühler Schatten, beides gedeckt.',
+    night: ['#132430', '#0e1c27', '#0a151d', '#061017'],
+    lit: '#243f52',
+    light: ['#ffd79c', '#2f97a6'],
+    logo: ['#fbdcae', '#c9cba9', '#5aa7a8', '#226f7f'],
+  },
+  {
+    name: 'Limette',
+    note: 'Der auffälligste Akzent, auf Schiefergrau.',
+    night: ['#192330', '#131b26', '#0e141c', '#090f16'],
+    lit: '#2d3d50',
+    light: ['#def07f', '#5c9c77'],
+    logo: ['#e6f294', '#c4dd6c', '#86b86a', '#47806a'],
+  },
+  {
+    name: 'Champagner',
+    note: 'Helles Gold, edel und ruhig.',
+    night: ['#1b2233', '#151a29', '#0f131f', '#0a0e18'],
+    lit: '#303b56',
+    light: ['#f7e6c4', '#b0935f'],
+    logo: ['#f5e6c8', '#e3c994', '#bf9f68', '#8a6f45'],
+  },
+  {
+    name: 'Kupfer',
+    note: 'Warmes Metall auf kühlem Tintenblau.',
+    night: ['#162335', '#101b2b', '#0c1420', '#080f19'],
+    lit: '#283c59',
+    light: ['#f3bd98', '#a5603f'],
+    logo: ['#f7cfb2', '#e3a07a', '#bd7350', '#82492f'],
+  },
+  {
+    name: 'Blaue Stunde',
+    note: 'Bernstein wie Fensterlicht, dazu Abendblau.',
+    night: ['#10233c', '#0b1b30', '#081424', '#050f1d'],
+    lit: '#1e3c63',
+    light: ['#8fc0ff', '#eeb05c'],
+    logo: ['#ffd899', '#d6c5a8', '#8ba6c4', '#4b78b8'],
+  },
+];
+
+const cards = [current, ...palettes].map((p, no) => ({
+  ...p,
+  no,
+  vars: [
+    ...p.night.map((c, i) => `--n${i + 1}: ${c}`),
+    `--lit: ${p.lit}`,
+    `--light-a: ${p.light[0]}`,
+    `--light-b: ${p.light[1]}`,
+  ].join('; '),
+}));
+
+/** Das Header-Logo mit den Farben des Entwurfs statt MONO_GRADIENT. */
+const mark = (p: Palette, id: string) =>
+  MONO_GRADIENT.reduce(
+    (svg, stop, i) => svg.replace(`stop-color="${stop.color}"`, `stop-color="${p.logo[i]}"`),
+    monoMarkSvg(id),
+  );
+
+const outline = `url("data:image/svg+xml,${encodeURIComponent(monoOutlineSvg('#212020'))}")`;
+---
+
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Entwurf: Farben für den Ladebildschirm</title>
+  </head>
+  <body style={`--cs-outline: ${outline}`}>
+    <header>
+      <div>
+        <h1>Farben für den Ladebildschirm</h1>
+        <p>Anklicken zeigt den Entwurf in voller Größe, dort mit den Pfeiltasten weiterblättern.</p>
+      </div>
+      <label><input type="checkbox" id="same-night" /> Überall den jetzigen Hintergrund zeigen</label>
+    </header>
+
+    <main>
+      {
+        cards.map((c) => (
+          <article style={c.vars}>
+            <button
+              type="button"
+              class="stage"
+              data-vars={c.vars}
+              data-name={c.no ? `${c.no} ${c.name}` : c.name}
+              aria-label={`${c.name} in voller Größe ansehen`}
+            >
+              <span class="logo">
+                <span class="glow" />
+                <span class="line" />
+              </span>
+            </button>
+            <div class="info">
+              <div>
+                <h2>
+                  {c.no > 0 && <span class="no">{c.no}</span>} {c.name}
+                </h2>
+                <p>{c.note}</p>
+              </div>
+              <span class="mark" set:html={mark(c, `d${c.no}`)} />
+              <span class="mark on-white" set:html={mark(c, `w${c.no}`)} />
+            </div>
+          </article>
+        ))
+      }
+    </main>
+
+    <dialog aria-label="Entwurf in voller Größe">
+      <div class="stage">
+        <span class="logo full-logo">
+          <span class="glow"></span>
+          <span class="line"></span>
+        </span>
+      </div>
+      <nav>
+        <button type="button" data-step="-1" aria-label="Vorheriger Entwurf">←</button>
+        <span data-title></span>
+        <button type="button" data-step="1" aria-label="Nächster Entwurf">→</button>
+        <button type="button" data-close>Schließen</button>
+      </nav>
+    </dialog>
+  </body>
+</html>
+
+<style>
+  body {
+    margin: 0;
+    padding: 2rem;
+    color: #e4e4e8;
+    font: 15px/1.45 system-ui, sans-serif;
+    /* Neutrales Grau, damit es die Farbtöne der Entwürfe nicht verfälscht. */
+    background: #1b1b1c;
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 1rem 2rem;
+    margin-bottom: 1.75rem;
+  }
+
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
+
+  h1 {
+    font-size: 1.25rem;
+    font-weight: 600;
+  }
+
+  h2 {
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  p,
+  .no {
+    color: #a5a5ab;
+  }
+
+  .no {
+    font-variant-numeric: tabular-nums;
+  }
+
+  label {
+    cursor: pointer;
+  }
+
+  main {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+    gap: 2rem 1.25rem;
+  }
+
+  .stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: linear-gradient(189deg, var(--n1) 0.55%, var(--n2) 30.38%, var(--n3) 65.19%, var(--n4) 100%);
+  }
+
+  article .stage {
+    aspect-ratio: 16 / 10;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+  }
+
+  /* Direkt auf der Fläche gesetzt, überschreibt also die Werte des Entwurfs. */
+  body:has(#same-night:checked) .stage {
+    --n1: #1f1f38;
+    --n2: #18182d;
+    --n3: #111222;
+    --n4: #0c0d1b;
+  }
+
+  .info {
+    display: flex;
+    align-items: start;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+  }
+
+  .info > div {
+    flex: 1;
+  }
+
+  .info p {
+    font-size: 0.875rem;
+  }
+
+  .mark {
+    flex: none;
+    padding: 0.25rem;
+    border-radius: 6px;
+    background: var(--n3);
+  }
+
+  .on-white {
+    background: #fff;
+  }
+
+  .mark :global(svg) {
+    display: block;
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  /* Gleiche Animation wie src/components/Intro.astro */
+  .logo {
+    position: relative;
+    display: block;
+    width: 150px;
+    aspect-ratio: 1;
+  }
+
+  .full-logo {
+    width: clamp(140px, 9vw, 200px);
+  }
+
+  .glow {
+    position: absolute;
+    inset: 0;
+    background: var(--cs-outline) center / contain no-repeat;
+    filter: drop-shadow(0 0 6px var(--lit));
+    animation: cs-glow 2.2s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite both;
+  }
+
+  .line {
+    position: absolute;
+    inset: 0;
+    isolation: isolate;
+    -webkit-mask: var(--cs-outline) center / contain no-repeat;
+    mask: var(--cs-outline) center / contain no-repeat;
+    animation: cs-tone 2.2s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite both;
+  }
+
+  .line::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    width: 38%;
+    height: 80%;
+    background: linear-gradient(232deg, var(--light-a) 20%, var(--light-b) 70%);
+    filter: blur(9px);
+    transform: skew(-45deg, 45deg);
+    animation: cs-sweep 2.2s cubic-bezier(0.77, 0, 0.175, 1) infinite both;
+  }
+
+  /* Ohne Bewegung: Standbild mit dem Lichtfleck mitten im Zeichen. */
+  @media (prefers-reduced-motion: reduce) {
+    .glow,
+    .line,
+    .line::after {
+      animation-delay: -1s;
+      animation-play-state: paused;
+    }
+  }
+
+  dialog {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+  }
+
+  dialog .stage {
+    height: 100%;
+  }
+
+  nav {
+    position: absolute;
+    bottom: 1.5rem;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: #e4e4e8;
+    white-space: nowrap;
+    transform: translateX(-50%);
+  }
+
+  nav span {
+    min-width: 9.5rem;
+    text-align: center;
+  }
+
+  nav button {
+    min-height: 2.5rem;
+    padding: 0 0.9rem;
+    color: inherit;
+    font: inherit;
+    background: rgb(255 255 255 / 0.08);
+    border: 0;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  nav button:hover {
+    background: rgb(255 255 255 / 0.16);
+  }
+
+  @keyframes cs-glow {
+    0%,
+    22% {
+      opacity: 0.2;
+    }
+    42% {
+      opacity: 1;
+    }
+    92%,
+    100% {
+      opacity: 0.2;
+    }
+  }
+
+  @keyframes cs-tone {
+    0%,
+    22% {
+      background: var(--n1);
+    }
+    42% {
+      background: var(--lit);
+    }
+    92%,
+    100% {
+      background: var(--n1);
+    }
+  }
+
+  @keyframes cs-sweep {
+    0% {
+      top: -40%;
+      left: -40%;
+    }
+    92%,
+    100% {
+      top: 80%;
+      left: 105%;
+    }
+  }
+</style>
+
+<script>
+  const dialog = document.querySelector('dialog')!;
+  const title = dialog.querySelector<HTMLElement>('[data-title]')!;
+  const stages = [...document.querySelectorAll<HTMLElement>('article .stage')];
+  let index = 0;
+
+  const show = (i: number) => {
+    index = (i + stages.length) % stages.length;
+    dialog.style.cssText = stages[index].dataset.vars!;
+    title.textContent = stages[index].dataset.name!;
+  };
+
+  stages.forEach((stage, i) =>
+    stage.addEventListener('click', () => {
+      show(i);
+      dialog.showModal();
+    }),
+  );
+
+  dialog.querySelectorAll<HTMLElement>('[data-step]').forEach((button) =>
+    button.addEventListener('click', () => show(index + Number(button.dataset.step))),
+  );
+  dialog.querySelector('[data-close]')!.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') show(index + 1);
+    if (e.key === 'ArrowLeft') show(index - 1);
+  });
+</script>

@@ -1,0 +1,313 @@
+---
+// Entwurf 2: Figur. Eine Büste aus waagerechten Scheiben steht vor dem Namen.
+import '@fontsource-variable/bricolage-grotesque/standard.css';
+import HeroDraft from './_lib/HeroDraft.astro';
+---
+
+<HeroDraft
+  slug="2-figur"
+  night={['#12291f', '#0d2018', '#0a1812', '#07110d']}
+  lit="#24503c"
+  light={['#e6f7a8', '#3f9d6d']}
+  ink="#f1f4e4"
+  accent="#d5f05a"
+  onAccent="#0b140e"
+  logo={['#f3f8d2', '#d5f05a', '#62b877', '#1f6a4c']}
+>
+  <main>
+    <h1 class="f__name"><span data-in="word">Cong</span> <span data-in="word">Son</span> <span data-in="word">Nguyen</span></h1>
+    <canvas data-art aria-hidden="true"></canvas>
+    <div class="f__left">
+      <p class="f__role" data-in="ui">Software Engineer in&nbsp;Dresden</p>
+      <p data-in="ui">Ich baue Anwendungen und die Plattformen, auf denen sie laufen.</p>
+    </div>
+    <div class="f__right">
+      <p class="f__free" data-in="ui">Frei für Projekte ab Q1 2027</p>
+      <div class="actions" data-in="ui">
+        <a class="btn" href="mailto:hallo@csnguyen.de">Projekt anfragen</a>
+        <a class="link" href="/#projekte">Projekte ansehen</a>
+      </div>
+    </div>
+  </main>
+</HeroDraft>
+
+<script>
+  import * as THREE from 'three';
+  import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+  import gsap from 'gsap';
+  import { createRenderer, fit, random, studio } from './_lib/three-kit';
+  import { contentWidth, enterUi, fitText, loop, pointer, stage } from './_lib/stage';
+
+  const canvas = document.querySelector<HTMLCanvasElement>('[data-art]')!;
+  const name = document.querySelector<HTMLElement>('.f__name')!;
+  const renderer = createRenderer(canvas);
+  const state = { t: 0, light: 0.25 };
+
+  // Höhe, halbe Breite, vorn, hinten, Nase/Lippen/Kinn, Ohr. Null liegt am Kinn.
+  const levels: number[][] = [
+    [-2.6, 2.02, 0.62, 0.86, 0, 0],
+    [-2.0, 1.98, 0.58, 0.88, 0, 0],
+    [-1.6, 1.84, 0.48, 0.9, 0, 0],
+    [-1.34, 1.54, 0.36, 0.9, 0, 0],
+    [-1.12, 1.1, 0.24, 0.88, 0, 0],
+    [-0.94, 0.74, 0.15, 0.84, 0, 0],
+    [-0.7, 0.53, 0.1, 0.8, 0, 0],
+    [-0.4, 0.47, 0.12, 0.75, 0, 0],
+    [-0.12, 0.47, 0.18, 0.73, 0, 0],
+    [-0.04, 0.44, 0.32, 0.74, 0, 0],
+    [0.02, 0.42, 0.64, 0.75, 0, 0],
+    [0.12, 0.49, 0.78, 0.78, 0.05, 0],
+    [0.22, 0.56, 0.77, 0.82, 0.03, 0],
+    [0.31, 0.61, 0.72, 0.87, 0, 0],
+    [0.4, 0.65, 0.77, 0.91, 0.05, 0],
+    [0.475, 0.68, 0.75, 0.95, 0.01, 0],
+    [0.55, 0.7, 0.79, 0.99, 0.06, 0],
+    [0.65, 0.73, 0.77, 1.03, 0.03, 0],
+    [0.73, 0.745, 0.78, 1.06, 0.22, 0.05],
+    [0.81, 0.755, 0.78, 1.09, 0.31, 0.09],
+    [0.96, 0.765, 0.77, 1.12, 0.21, 0.11],
+    [1.12, 0.77, 0.75, 1.15, 0.1, 0.12],
+    [1.22, 0.775, 0.76, 1.16, 0.04, 0.09],
+    [1.34, 0.78, 0.85, 1.17, 0, 0],
+    [1.6, 0.785, 0.87, 1.17, 0, 0],
+    [1.86, 0.75, 0.8, 1.11, 0, 0],
+    [2.06, 0.66, 0.65, 0.99, 0, 0],
+    [2.22, 0.52, 0.46, 0.8, 0, 0],
+    [2.34, 0.32, 0.22, 0.54, 0, 0],
+    [2.42, 0.14, 0.04, 0.34, 0, 0],
+  ];
+  const at = (y: number): number[] => {
+    const i = Math.max(1, levels.findIndex((l) => l[0] >= y));
+    const [a, b] = [levels[i - 1], levels[i]];
+    const k = (y - a[0]) / (b[0] - a[0]);
+    const s = k * k * (3 - 2 * k) * 0.5 + k * 0.5;
+    return a.map((v, n) => v + (b[n] - v) * s);
+  };
+  const slice = (y: number): THREE.Shape => {
+    const [, w, front, back, nose, ear] = at(y);
+    const points: THREE.Vector2[] = [];
+    for (let i = 0; i < 120; i++) {
+      const a = (i / 120) * Math.PI * 2;
+      const [s, c] = [Math.sin(a), Math.cos(a)];
+      const p = 2 / (c > 0 ? 2.35 : 2.1);
+      let x = w * Math.sign(s) * Math.abs(s) ** p;
+      let z = (c > 0 ? front : back) * Math.sign(c) * Math.abs(c) ** p;
+      if (c > 0) z += nose * Math.exp(-((x / (nose > 0.12 ? 0.15 : 0.26)) ** 2));
+      x += Math.sign(s) * ear * Math.exp(-(((z + 0.16) / 0.13) ** 2));
+      points.push(new THREE.Vector2(x, -z));
+    }
+    return new THREE.Shape(points);
+  };
+
+  if (renderer) {
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 100);
+    scene.environment = studio(
+      renderer,
+      [
+        { color: '#f4ffd0', power: 5, size: [5, 7], position: [7, 4, 4] },
+        { color: '#b9e85a', power: 2.6, size: [2, 9], position: [-8, 1, -3] },
+        { color: '#fff3d6', power: 2, size: [6, 2], position: [1, 8, 2] },
+      ],
+      '#08130e',
+    );
+    const key = new THREE.DirectionalLight('#f7ffdc', 3.4);
+    key.position.set(6.5, 5, 5);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.camera.left = key.shadow.camera.bottom = -4;
+    key.shadow.camera.right = key.shadow.camera.top = 4;
+    key.shadow.bias = -0.0006;
+    key.shadow.normalBias = 0.02;
+    key.shadow.radius = 5;
+    const rim = new THREE.DirectionalLight('#c8f25a', 2.6);
+    rim.position.set(-6, 1, -3.5);
+    scene.add(key, rim);
+
+    const bust = new THREE.Group();
+    scene.add(bust);
+    const rnd = random(11);
+    const gap = 0.078;
+    const thick = 0.05;
+    const low = new THREE.Color('#0e3b2e');
+    const mid = new THREE.Color('#6f9b72');
+    const high = new THREE.Color('#f0f1cf');
+    const discs: { mesh: THREE.Mesh; y: number; from: THREE.Vector3; spin: number; tilt: number; delay: number }[] = [];
+    const bottom = -2.58;
+    const count = Math.floor((2.38 - bottom) / gap);
+    for (let i = 0; i <= count; i++) {
+      const y = bottom + i * gap;
+      const k = i / count;
+      const flat = new THREE.ExtrudeGeometry(slice(y + thick / 2), {
+        depth: thick - 0.02,
+        bevelEnabled: true,
+        bevelThickness: 0.01,
+        bevelSize: 0.01,
+        bevelSegments: 2,
+      });
+      const geometry = toCreasedNormals(flat, 0.6);
+      geometry.rotateX(-Math.PI / 2);
+      const color = k < 0.5 ? low.clone().lerp(mid, k * 2) : mid.clone().lerp(high, k * 2 - 1);
+      const mesh = new THREE.Mesh(
+        geometry,
+        new THREE.MeshPhysicalMaterial({ color, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3 }),
+      );
+      mesh.castShadow = mesh.receiveShadow = true;
+      bust.add(mesh);
+      const angle = rnd() * Math.PI * 2;
+      discs.push({
+        mesh,
+        y,
+        from: new THREE.Vector3(Math.cos(angle) * (3 + rnd() * 4), (rnd() - 0.5) * 5, 5 + rnd() * 6),
+        spin: (rnd() - 0.5) * 7,
+        tilt: (rnd() - 0.5) * 2.6,
+        delay: k * 0.42 + rnd() * 0.08,
+      });
+    }
+
+    const layout = () => {
+      fit(renderer, camera, canvas);
+      const portrait = matchMedia('(max-width: 720px), (max-aspect-ratio: 9/10)').matches;
+      fitText(name, contentWidth(), Infinity, 1.0025);
+      camera.position.set(0, 0.5, portrait ? 18.4 : 12.6);
+      bust.position.y = -0.52;
+      if (portrait) {
+        // Der Scheitel berührt gerade die untere Zeile des Namens.
+        const line = name.offsetTop + name.offsetHeight - 0.2 * parseFloat(name.style.fontSize);
+        const view = 2 * camera.position.z * Math.tan((camera.fov * Math.PI) / 360);
+        bust.position.y = 0.5 + (0.5 - line / canvas.clientHeight) * view - 2.42;
+      }
+    };
+    layout();
+    document.fonts.ready.then(layout);
+    new ResizeObserver(layout).observe(canvas);
+
+    const ease = gsap.parseEase('expo.out');
+    loop(canvas, (time) => {
+      for (const d of discs) {
+        const p = ease(gsap.utils.clamp(0, 1, (state.t - d.delay) / 1.35));
+        const q = 1 - p;
+        d.mesh.visible = state.t > d.delay;
+        d.mesh.position.set(d.from.x * q, d.y + d.from.y * q, d.from.z * q);
+        d.mesh.rotation.set(d.tilt * q, d.spin * q + 0.055 * Math.sin(time * 0.7 - d.y * 1.7) + pointer.x * 0.05 * d.y, 0);
+      }
+      bust.rotation.y = 1.12 + pointer.x * 0.28 + Math.sin(time * 0.25) * 0.06;
+      bust.rotation.x = pointer.y * 0.05;
+      key.intensity = 3.4 * state.light;
+      rim.intensity = 2.6 * state.light;
+      scene.environmentIntensity = state.light * 0.8;
+      renderer.render(scene, camera);
+    });
+  }
+
+  stage(document.fonts.load('800 100px "Bricolage Grotesque Variable"'), (tl) => {
+    tl.fromTo(state, { t: 0 }, { t: 1.95, duration: 1.95, ease: 'none' }, 0.05);
+    tl.fromTo(state, { light: 0.12 }, { light: 1, duration: 1.5, ease: 'power2.inOut' }, 0.7);
+    tl.fromTo(
+      '[data-in="word"]',
+      { autoAlpha: 0, scale: 1.25, yPercent: 10 },
+      { autoAlpha: 1, scale: 1, yPercent: 0, duration: 1.1, ease: 'expo.out', stagger: 0.14 },
+      0.75,
+    );
+    enterUi(tl, 1.8);
+  });
+</script>
+
+<style>
+  :global(.hero-2-figur) {
+    font-family: 'Bricolage Grotesque Variable', sans-serif;
+    background: radial-gradient(90% 80% at 50% 62%, #123124 0%, #0a1a13 52%, #07110d 100%);
+  }
+
+  .f__name {
+    position: absolute;
+    top: 86px;
+    left: calc(var(--edge) - 0.022em);
+    width: max-content;
+    font-weight: 800;
+    line-height: 0.95;
+    letter-spacing: -0.035em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    /* Sonst ändert die Schrift beim Skalieren ihre Breite. */
+    font-variation-settings: 'opsz' 96;
+  }
+
+  .f__name span {
+    display: inline-block;
+  }
+
+  .f__left,
+  .f__right {
+    position: absolute;
+    bottom: clamp(24px, 5vh, 48px);
+    display: grid;
+    gap: 14px;
+    max-width: 330px;
+  }
+
+  .f__left {
+    left: var(--edge);
+  }
+
+  .f__right {
+    right: var(--edge);
+    justify-items: end;
+  }
+
+  .f__role {
+    font-size: clamp(24px, 2.1vw, 32px);
+    font-weight: 700;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+  }
+
+  .f__free {
+    color: #d5f05a;
+    font-weight: 600;
+  }
+
+  .f__right .actions {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  @media (max-width: 720px), (max-aspect-ratio: 9/10) {
+    /* Die Figur läuft aus, bevor der Text beginnt. */
+    canvas {
+      mask-image: linear-gradient(to top, transparent 208px, #000 350px);
+    }
+
+    .f__name {
+      top: 72px;
+    }
+
+    .f__name span:last-child {
+      display: block;
+    }
+
+    .f__left,
+    .f__right {
+      right: var(--edge);
+      left: var(--edge);
+      max-width: none;
+      gap: 8px;
+    }
+
+    .f__left {
+      bottom: 138px;
+    }
+
+    .f__right {
+      bottom: 20px;
+      justify-items: start;
+    }
+
+    .f__right .actions {
+      flex-direction: row;
+      align-items: center;
+    }
+  }
+</style>

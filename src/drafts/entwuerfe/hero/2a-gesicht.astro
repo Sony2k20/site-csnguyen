@@ -1,0 +1,277 @@
+---
+// Entwurf 2A: Gesicht. Dein Foto in waagerechten Streifen, im Aufbau von Entwurf 2.
+// Aus src/assets/portrait.jpeg entstehen zwei Dateien, beide gleich zugeschnitten:
+// _lib/face-depth.png (geschätzte Tiefe, formt das Relief) und _lib/face-photo.jpg (freigestellt, in Navy bis Eisblau getönt).
+import HeroDraft from './_lib/HeroDraft.astro';
+import NameStage from './_lib/NameStage.astro';
+import { cool } from './_lib/cool';
+---
+
+<HeroDraft slug="2a-gesicht" {...cool}>
+  <NameStage />
+</HeroDraft>
+
+<script>
+  import * as THREE from 'three';
+  import gsap from 'gsap';
+  import depthUrl from './_lib/face-depth.png?url';
+  import photoUrl from './_lib/face-photo.jpg?url';
+  import { tone } from './_lib/cool';
+  import { aim, coolStudio, fitName, isPortrait, nameLine, worldY } from './_lib/name-stage';
+  import { createRenderer, fit, random } from './_lib/three-kit';
+  import { enterUi, loop, stage } from './_lib/stage';
+
+  const canvas = document.querySelector<HTMLCanvasElement>('[data-art]')!;
+  const renderer = createRenderer(canvas);
+  const state = { t: 0, light: 0.12 };
+
+  const SIZE = 4.3; // Kantenlänge der Tiefenkarte in Welteinheiten
+  const RELIEF = 1.15; // Tiefe von den Ohren bis zur Nasenspitze
+  const TOP = 0.08; // Scheitel in der Karte, 0 = oben
+
+  /** Tiefenkarte lesen: Rot = Tiefe, Alpha = Maske. */
+  async function readDepth(): Promise<(u: number, v: number) => [number, number]> {
+    const img = new Image();
+    img.src = depthUrl;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const ctx = c.getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(img, 0, 0);
+    const { data, width, height } = ctx.getImageData(0, 0, c.width, c.height);
+    const px = (x: number, y: number, ch: number) =>
+      data[(Math.min(height - 1, Math.max(0, y)) * width + Math.min(width - 1, Math.max(0, x))) * 4 + ch] / 255;
+    return (u, v) => {
+      const [x, y] = [u * (width - 1), v * (height - 1)];
+      const [x0, y0] = [Math.floor(x), Math.floor(y)];
+      const [fx, fy] = [x - x0, y - y0];
+      const at = (ch: number) =>
+        (px(x0, y0, ch) * (1 - fx) + px(x0 + 1, y0, ch) * fx) * (1 - fy) +
+        (px(x0, y0 + 1, ch) * (1 - fx) + px(x0 + 1, y0 + 1, ch) * fx) * fy;
+      return [at(0), at(3)];
+    };
+  }
+
+  /** Eine Linie als Leiste aus drei Reihen, damit sie oben und unten Licht fängt. Jede Leiste trägt ihren Streifen des Fotos. */
+  function line(sample: (u: number, v: number) => [number, number], v: number, half: number): THREE.BufferGeometry | null {
+    const steps = 200;
+    const height = (u: number, w: number) => {
+      const [d, m] = sample(u, w);
+      return d * RELIEF * THREE.MathUtils.smoothstep(m, 0.2, 0.8);
+    };
+    const positions: number[] = [];
+    const normals: number[] = [];
+    const colors: number[] = [];
+    const uvs: number[] = [];
+    const index: number[] = [];
+    const fade = THREE.MathUtils.smoothstep(1 - v, 0.0, 0.3); // unten läuft die Figur aus
+    let run = -1;
+    for (let i = 0; i <= steps; i++) {
+      const u = 0.02 + (i / steps) * 0.96;
+      const [, m] = sample(u, v);
+      if (m < 0.3) {
+        run = -1;
+        continue;
+      }
+      const e = 0.004;
+      const z = height(u, v);
+      const dx = (height(u + e, v) - height(u - e, v)) / (2 * e * SIZE);
+      const dy = (height(u, v - e) - height(u, v + e)) / (2 * e * SIZE);
+      const n = new THREE.Vector3(-dx, -dy, 1).normalize();
+      const thick = half * THREE.MathUtils.smoothstep(m, 0.3, 0.7) * (0.35 + 0.65 * Math.min(1, fade * 1.6));
+      const x = (u - 0.5) * SIZE;
+      const y = (0.5 - v) * SIZE;
+      // Die Schultern laufen zur Seite hin aus, damit der Text frei bleibt.
+      const side = THREE.MathUtils.smoothstep(0.44 - Math.abs(u - 0.5), 0, 0.2);
+      const shade = fade * THREE.MathUtils.lerp(1, side, THREE.MathUtils.smoothstep(v, 0.68, 0.84));
+      const base = positions.length / 3;
+      for (const [k, bend] of [
+        [1, 0.55],
+        [0, 0],
+        [-1, -0.55],
+      ]) {
+        positions.push(x, y + k * thick, z - Math.abs(k) * 0.025);
+        const nk = n.clone().add(new THREE.Vector3(0, bend, 0)).normalize();
+        normals.push(nk.x, nk.y, nk.z);
+        colors.push(shade, shade, shade);
+        uvs.push(u, 1 - v + (k * thick) / SIZE);
+      }
+      if (run >= 0) {
+        for (const r of [0, 1]) {
+          const [a, b, c, d] = [run + r, run + r + 1, base + r, base + r + 1];
+          index.push(a, b, c, b, d, c);
+        }
+      }
+      run = base;
+    }
+    if (!index.length) return null;
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geometry.setIndex(index);
+    return geometry;
+  }
+
+  const ready = renderer ? readDepth() : Promise.resolve(null);
+  // Das Foto, zugeschnitten wie die Tiefenkarte und in Navy bis Eisblau getönt.
+  const photo = renderer
+    ? new THREE.TextureLoader().loadAsync(photoUrl).then((texture) => {
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        return texture;
+      })
+    : Promise.resolve(null);
+
+  if (renderer) {
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 100);
+    scene.environment = coolStudio(renderer);
+    // Streiflicht von oben links holt Augen, Nase und Mund heraus, Türkis setzt die Kante rechts.
+    const key = new THREE.DirectionalLight('#eef7ff', 2.6);
+    key.position.set(-5, 4.5, 3);
+    const rim = new THREE.DirectionalLight(tone.turquoise, 1.6);
+    rim.position.set(6, 0.5, 0.8);
+    scene.add(rim);
+    // Das türkise Licht folgt der Maus.
+    const spot = new THREE.PointLight(tone.turquoise, 0, 0, 2);
+    scene.add(key, spot);
+
+    const face = new THREE.Group();
+    scene.add(face);
+    const uniforms = { uAim: { value: new THREE.Vector3(0, 0.5, 0) }, uBulge: { value: 0 } };
+    // Das Foto leuchtet aus sich heraus, das Licht legt Glanz und Tiefe darüber.
+    const material = new THREE.MeshPhysicalMaterial({
+      color: '#6f879f',
+      vertexColors: true,
+      roughness: 0.45,
+      metalness: 0,
+      clearcoat: 0.3,
+      clearcoatRoughness: 0.3,
+      emissive: '#ffffff',
+      emissiveIntensity: 0.55,
+    });
+    photo.then((texture) => {
+      if (!texture) return;
+      material.map = texture;
+      material.emissiveMap = texture;
+      material.needsUpdate = true;
+    });
+    // Unter der Maus wölben sich die Linien nach vorn und rücken etwas auseinander.
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, uniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uAim;\nuniform float uBulge;')
+        .replace(
+          '#include <beginnormal_vertex>',
+          `#include <beginnormal_vertex>
+          vec2 aimD = position.xy - uAim.xy;
+          float aimF = uBulge * exp(-dot(aimD, aimD) / 0.6);
+          objectNormal = normalize(objectNormal + vec3(aimD * aimF * (2.0 / 0.6), 0.0));`,
+        )
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.z += aimF;\ntransformed.xy += aimD * aimF * 0.08;');
+      // Auch der leuchtende Anteil läuft unten und zur Seite aus.
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        #if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
+          totalEmissiveRadiance *= vColor.rgb;
+        #endif`,
+      );
+    };
+
+    const lines: { mesh: THREE.Mesh; from: THREE.Vector3; tilt: number; delay: number }[] = [];
+    const rnd = random(23);
+    ready.then((sample) => {
+      if (!sample) return;
+      const count = 120;
+      const from = TOP - 0.012;
+      const to = 0.985;
+      const step = (to - from) / (count - 1);
+      for (let i = 0; i < count; i++) {
+        const v = from + i * step;
+        const geometry = line(sample, v, step * SIZE * 0.41);
+        if (!geometry) continue;
+        const mesh = new THREE.Mesh(geometry, material);
+        face.add(mesh);
+        const angle = rnd() * Math.PI * 2;
+        lines.push({
+          mesh,
+          from: new THREE.Vector3(Math.cos(angle) * (1 + rnd() * 3), (rnd() - 0.5) * 3, 6 + rnd() * 6),
+          tilt: (rnd() - 0.5) * 1.8,
+          delay: (i / count) * 0.5 + rnd() * 0.08,
+        });
+      }
+      projectPhoto();
+    });
+
+    /** Das Foto von der Kamera aus auf die Linien werfen, damit es trotz Relief unverzerrt erscheint. */
+    const projectPhoto = () => {
+      face.updateMatrixWorld();
+      const cam = face.worldToLocal(camera.position.clone());
+      for (const { mesh } of lines) {
+        const position = mesh.geometry.attributes.position;
+        const uv = mesh.geometry.attributes.uv;
+        for (let i = 0; i < position.count; i++) {
+          const s = cam.z / (cam.z - position.getZ(i));
+          uv.setXY(i, (cam.x + (position.getX(i) - cam.x) * s) / SIZE + 0.5, (cam.y + (position.getY(i) - cam.y) * s) / SIZE + 0.5);
+        }
+        uv.needsUpdate = true;
+      }
+    };
+
+    const layout = () => {
+      fit(renderer, camera, canvas);
+      fitName();
+      const portrait = isPortrait();
+      camera.position.set(0, 0.5, portrait ? 18.4 : 12.6);
+      const head = (0.5 - TOP) * SIZE;
+      // Der Scheitel reicht auf dem Desktop in den Namen, im Hochformat setzt er an der unteren Zeile an.
+      face.position.y = portrait ? worldY(nameLine(), canvas, camera) - head : 1.9 - head;
+      projectPhoto();
+    };
+    layout();
+    document.fonts.ready.then(layout);
+    new ResizeObserver(layout).observe(canvas);
+
+    const ease = gsap.parseEase('expo.out');
+    const target = new THREE.Vector3();
+    loop(canvas, (time) => {
+      for (const l of lines) {
+        const k = 1 - ease(gsap.utils.clamp(0, 1, (state.t - l.delay) / 1.35));
+        l.mesh.visible = state.t > l.delay;
+        l.mesh.position.copy(l.from).multiplyScalar(k);
+        l.mesh.rotation.x = l.tilt * k;
+      }
+      target.copy(face.worldToLocal(aim(camera, canvas, time, 0.6, 1.1)));
+      uniforms.uAim.value.lerp(target, 0.12);
+      uniforms.uBulge.value = 0.38 * state.light;
+      spot.position.copy(face.localToWorld(uniforms.uAim.value.clone())).add(new THREE.Vector3(0, 0, 1.3));
+      spot.intensity = 9 * state.light;
+      key.intensity = 3 * state.light;
+      rim.intensity = 1.6 * state.light;
+      scene.environmentIntensity = 0.45 * state.light;
+      renderer.render(scene, camera);
+    });
+  }
+
+  stage(Promise.all([ready, photo, document.fonts.load('800 100px "Bricolage Grotesque Variable"')]), (tl) => {
+    tl.fromTo(state, { t: 0 }, { t: 1.95, duration: 1.95, ease: 'none' }, 0.05);
+    tl.fromTo(state, { light: 0.12 }, { light: 1, duration: 1.5, ease: 'power2.inOut' }, 0.7);
+    tl.fromTo(
+      '[data-in="word"]',
+      { autoAlpha: 0, scale: 1.25, yPercent: 10 },
+      { autoAlpha: 1, scale: 1, yPercent: 0, duration: 1.1, ease: 'expo.out', stagger: 0.14 },
+      0.75,
+    );
+    enterUi(tl, 1.8);
+  });
+</script>
+
+<style>
+  :global(.hero-2a-gesicht) {
+    background: radial-gradient(90% 80% at 50% 58%, #10243b 0%, #0a1626 52%, #060e19 100%);
+  }
+</style>

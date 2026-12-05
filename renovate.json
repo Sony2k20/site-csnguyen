@@ -34,6 +34,23 @@
       "matchPackageNames": ["astro", "@astrojs/**", "typescript"],
       "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true
+    },
+    {
+      "description": "@types/node gehört zur Node-Version im Dockerfile: Majors erst nach Freigabe im Dependency Dashboard",
+      "matchPackageNames": ["@types/node"],
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Pakete, die nur die Entwürfe in src/drafts brauchen: keine Updates, die Entwürfe sollen nur weiter laufen",
+      "matchPackageNames": [
+        "@fontsource/**",
+        "@fontsource-variable/archivo",
+        "@fontsource-variable/hanken-grotesk",
+        "three",
+        "@types/three"
+      ],
+      "enabled": false
     }
   ]
 }

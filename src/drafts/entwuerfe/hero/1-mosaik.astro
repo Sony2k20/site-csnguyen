@@ -1,0 +1,248 @@
+---
+// Entwurf 1: Mosaik. Die Reihenfolge folgt dem GTA-Hero: Felder, Zeichen, Name, Rest.
+import '@fontsource-variable/archivo/standard.css';
+import HeroDraft from './_lib/HeroDraft.astro';
+import { C_PATH, S_PATH } from './_lib/mark';
+
+const glyph = `<path d="${C_PATH}"/><path d="${S_PATH}"/>`;
+---
+
+<HeroDraft
+  slug="1-mosaik"
+  night={['#0f2a30', '#0b2026', '#08161b', '#060f13']}
+  lit="#1f4d55"
+  light={['#ffe2ad', '#e9552f']}
+  ink="#f6e7ca"
+  accent="#ee5b33"
+  onAccent="#140806"
+  logo={['#f9edd6', '#f5c271', '#ee7a3f', '#b5301f']}
+>
+  <canvas data-art aria-hidden="true"></canvas>
+  <main class="m">
+    <div class="m__frame" data-frame>
+      <svg class="m__mark" viewBox="-21 -10 103 65" aria-hidden="true" data-in="mark">
+        <defs>
+          <linearGradient id="face" x1="0" y1="-6" x2="0" y2="52" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#fff6e2"></stop>
+            <stop offset="0.5" stop-color="#f8cf87"></stop>
+            <stop offset="1" stop-color="#ee6a35"></stop>
+          </linearGradient>
+        </defs>
+        <g transform="matrix(1 0 -0.364 1 8.19 0)" fill="none" stroke-linejoin="round" stroke-linecap="square">
+          <g stroke="#060f13" stroke-width="14" set:html={glyph} />
+          <g stroke="#7a1a12" stroke-width="7.6" transform="translate(1.1 1.6)" set:html={glyph} />
+          <g stroke="url(#face)" stroke-width="7.6" set:html={glyph} />
+        </g>
+      </svg>
+    </div>
+    <h1 class="m__name" data-fit>
+      <span data-in="word">Cong</span> <span data-in="word">Son</span> <span data-in="word">Nguyen</span>
+    </h1>
+    <div class="m__row">
+      <p data-in="ui">Software Engineer in Dresden.<br />Ich baue Anwendungen und die Plattformen, auf denen sie laufen.</p>
+      <p class="m__free" data-in="ui">Frei für Projekte ab Q1 2027</p>
+      <div class="actions" data-in="ui">
+        <a class="link" href="/#projekte">Projekte ansehen</a>
+        <a class="btn" href="mailto:hallo@csnguyen.de">Projekt anfragen</a>
+      </div>
+    </div>
+  </main>
+</HeroDraft>
+
+<script>
+  import { createShader, rgb } from './_lib/gl';
+  import { mosaikFrag } from './_lib/mosaik.frag';
+  import { enterUi, fitText, loop, pointer, stage } from './_lib/stage';
+
+  const canvas = document.querySelector<HTMLCanvasElement>('[data-art]')!;
+  const frame = document.querySelector<HTMLElement>('[data-frame]')!;
+  const name = document.querySelector<HTMLElement>('[data-fit]')!;
+  const shader = createShader(canvas, mosaikFrag);
+  const panels = Array.from({ length: 9 }, () => ({ scale: 1, alpha: 0, light: 1 }));
+
+  type Row = { y: [number, number]; cuts: [number, number][] };
+  // Schnittkanten je Reihe als [oben, unten], leicht schräg. Das ergibt Felder wie auf einem Cover.
+  const wide: Row[] = [
+    { y: [0, 0.52], cuts: [[0, 0], [0.205, 0.185], [0.47, 0.505], [0.765, 0.735], [1, 1]] },
+    { y: [0.52, 1], cuts: [[0, 0], [0.165, 0.19], [0.385, 0.355], [0.635, 0.665], [0.835, 0.81], [1, 1]] },
+  ];
+  const tall: Row[] = [
+    { y: [0, 0.33], cuts: [[0, 0], [0.56, 0.5], [1, 1]] },
+    { y: [0.33, 0.67], cuts: [[0, 0], [0.34, 0.4], [0.7, 0.64], [1, 1]] },
+    { y: [0.67, 1], cuts: [[0, 0], [0.46, 0.52], [1, 1]] },
+  ];
+  const orderWide = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+  const orderTall = [0, 3, 1, 8, 2, 7, 6];
+
+  function layout() {
+    if (!shader) return;
+    const box = name.parentElement!;
+    const inner = box.clientWidth - parseFloat(getComputedStyle(box).paddingLeft) * 2;
+    fitText(name, inner, Infinity, 1.011);
+
+    shader.fit();
+    shader.set('uDpr', shader.dpr);
+    const host = canvas.getBoundingClientRect();
+    const r = frame.getBoundingClientRect();
+    const f = { x: r.left - host.left, y: r.top - host.top, w: r.width, h: r.height };
+    shader.set('uFrame', [f.x, f.y, f.w, f.h]);
+    const portrait = f.w / f.h < 1.25;
+    const rows = portrait ? tall : wide;
+    const order = portrait ? orderTall : orderWide;
+    const poly = new Array<number>(72).fill(-9999);
+    // Die Querkante fällt nach rechts leicht ab oder steigt an.
+    const lean = (y: number, x: number) => (y === 0 || y === 1 ? y : y + (0.5 - x) * (y < 0.5 ? 0.05 : 0.07));
+    let n = 0;
+    for (const row of rows) {
+      for (let i = 0; i < row.cuts.length - 1; i++) {
+        const [a, b] = [row.cuts[i], row.cuts[i + 1]];
+        const pts = [
+          [a[0], lean(row.y[0], a[0])],
+          [b[0], lean(row.y[0], b[0])],
+          [b[1], lean(row.y[1], b[1])],
+          [a[1], lean(row.y[1], a[1])],
+        ];
+        // Die Außenkanten liegen genau auf den Rändern, der Steg dazwischen ist 8 px breit.
+        pts.forEach(([x, y], k) => {
+          poly[order[n] * 8 + k * 2] = f.x - 4 + x * (f.w + 8);
+          poly[order[n] * 8 + k * 2 + 1] = f.y - 4 + y * (f.h + 8);
+        });
+        n++;
+      }
+    }
+    shader.set('uPoly', poly, 2);
+  }
+
+  if (shader) {
+    shader.set('uBg', rgb('#060f13'));
+    layout();
+    document.fonts.ready.then(layout);
+    new ResizeObserver(layout).observe(canvas);
+    loop(canvas, (time) => {
+      shader.set('uTime', time);
+      shader.set('uPointer', [pointer.x, pointer.y]);
+      shader.set('uPanel', panels.flatMap((p) => [p.scale, p.alpha, p.light, 0]), 4);
+      shader.draw();
+    });
+  }
+
+  stage(document.fonts.load('850 100px "Archivo Variable"'), (tl) => {
+    const delays = [0.1, 0, 0.16, 0.06, 0.2, 0.12, 0.26, 0.18, 0.3];
+    panels.forEach((p, i) => {
+      const at = delays[i];
+      tl.fromTo(p, { scale: 2.7 + (i % 3) * 0.5 }, { scale: 1, duration: 1.45, ease: 'expo.out' }, at);
+      tl.fromTo(p, { alpha: 0 }, { alpha: 1, duration: 0.5, ease: 'power1.out' }, at);
+      tl.fromTo(p, { light: 0.1 }, { light: 0.5, duration: 0.8, ease: 'power1.inOut' }, at);
+      tl.to(p, { light: 1, duration: 0.9, ease: 'power2.inOut' }, 1.35 + i * 0.03);
+    });
+    tl.fromTo('[data-in="mark"]', { autoAlpha: 0, scale: 1.7 }, { autoAlpha: 1, scale: 1, duration: 1.1, ease: 'expo.out' }, 0.55);
+    tl.fromTo(
+      '[data-in="word"]',
+      { autoAlpha: 0, yPercent: 28 },
+      { autoAlpha: 1, yPercent: 0, duration: 0.85, ease: 'expo.out', stagger: 0.15 },
+      1.0,
+    );
+    enterUi(tl, 1.75);
+  });
+</script>
+
+<style>
+  .m {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    padding: 80px var(--edge) clamp(20px, 3.4vh, 34px);
+    font-family: 'Archivo Variable', sans-serif;
+  }
+
+  :global(.hero-1-mosaik) {
+    font-family: 'Archivo Variable', sans-serif;
+  }
+
+  .m__frame {
+    position: relative;
+    min-height: 0;
+  }
+
+  .m__mark {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    height: 74%;
+    translate: -50% -50%;
+    overflow: visible;
+  }
+
+  .m__name {
+    width: max-content;
+    margin: clamp(10px, 2vh, 20px) 0 0 -0.045em !important;
+    font-weight: 850;
+    font-stretch: 100%;
+    line-height: 0.9;
+    letter-spacing: -0.025em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .m__name span {
+    display: inline-block;
+  }
+
+  .m__row {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 32px;
+    margin-top: clamp(10px, 2vh, 20px);
+  }
+
+  .m__row .actions {
+    justify-content: flex-end;
+  }
+
+  .m__free {
+    color: #f5b45c;
+    font-weight: 600;
+  }
+
+  @media (max-width: 1000px) {
+    .m__row {
+      grid-template-columns: 1fr auto;
+    }
+
+    .m__free {
+      display: none;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .m {
+      padding-top: 66px;
+    }
+
+    .m__mark {
+      height: auto;
+      width: 78%;
+    }
+
+    .m__name span:last-child {
+      display: block;
+    }
+
+    .m__row {
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    .m__free {
+      display: block;
+      order: -1;
+    }
+
+    .m__row .actions {
+      flex-direction: row-reverse;
+      justify-content: flex-end;
+    }
+  }
+</style>

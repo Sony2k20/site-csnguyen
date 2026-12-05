@@ -1,0 +1,51 @@
+---
+// Entwurf 3A: Licht. Ein echtes Porträt in Schwarzweiß, das Licht geht von oben an.
+// Foto: Alyona Grishina auf Unsplash (unsplash.com/photos/BBmi4nJjKk8), Platzhalter für dein eigenes.
+import HeroDraft from './_lib/HeroDraft.astro';
+import NameStage from './_lib/NameStage.astro';
+import { cool } from './_lib/cool';
+---
+
+<HeroDraft slug="3a-licht" {...cool}>
+  <NameStage />
+</HeroDraft>
+
+<script>
+  import photo from './_lib/real/b-photo.webp?url';
+  import depth from './_lib/real/b-depth.png?url';
+  import { portrait } from './_lib/portrait';
+  import { enterUi, stage } from './_lib/stage';
+
+  const canvas = document.querySelector<HTMLCanvasElement>('[data-art]')!;
+  const { state, ready } = portrait(canvas, {
+    photo,
+    depth,
+    crown: 0.136,
+    eyes: 0.41,
+    chin: 0.66,
+    center: 0.519,
+    zoom: 1.12,
+    lightColor: '#6fe9dc',
+  });
+
+  stage(Promise.all([ready, document.fonts.load('800 100px "Bricolage Grotesque Variable"')]), (tl) => {
+    // Erst die Silhouette im Dunkeln, dann geht das Licht von oben an und die Schärfe zieht nach.
+    tl.fromTo(state, { reveal: 0 }, { reveal: 1, duration: 1.7, ease: 'power2.inOut' }, 0.1);
+    tl.fromTo(state, { blur: 5 }, { blur: 0, duration: 1.9, ease: 'expo.out' }, 0.2);
+    tl.fromTo(state, { scale: 1.14 }, { scale: 1, duration: 2.4, ease: 'expo.out' }, 0);
+    tl.fromTo(state, { light: 0 }, { light: 0.55, duration: 1.2, ease: 'power2.inOut' }, 1.3);
+    tl.fromTo(
+      '[data-in="word"]',
+      { autoAlpha: 0, scale: 1.25, yPercent: 10 },
+      { autoAlpha: 1, scale: 1, yPercent: 0, duration: 1.1, ease: 'expo.out', stagger: 0.14 },
+      0.6,
+    );
+    enterUi(tl, 1.8);
+  });
+</script>
+
+<style>
+  :global(.hero-3a-licht) {
+    background: radial-gradient(70% 75% at 50% 48%, #13294a 0%, #0a1626 55%, #060e19 100%);
+  }
+</style>

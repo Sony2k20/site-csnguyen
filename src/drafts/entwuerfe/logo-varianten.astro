@@ -1,0 +1,911 @@
+---
+// Entwurfsseite: das CS-Zeichen ohne Ringe. Das C steht höher als das S, beide
+// Buchstaben sind kursiv. Runde 2: die Favoriten 1, 5, 6 und 10 aus Runde 1,
+// jeweils mit drei neuen Richtungen. Jede Variante läuft mit derselben Animation
+// wie der Ladebildschirm; ein Klick spielt sie im Vollbild ab. Nicht verlinkt.
+
+type Style = 'soft' | 'round';
+
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Eckenradius (nur bei soft) */
+  radius?: number;
+}
+
+interface Variant {
+  id: string;
+  name: string;
+  note: string;
+  style: Style;
+  weight: number;
+  /** Neigung in Grad, oben nach rechts */
+  slant: number;
+  c: Box;
+  s: Box;
+  /** Unterer Arm des C läuft bis in den Mittelstrich des S */
+  join?: boolean;
+  /** Arme von C und S um so viele Einheiten kürzen */
+  open?: number;
+  /** Öffnungswinkel der runden Buchstaben in Grad */
+  angle?: { c?: number; s?: number };
+  /** Feine Kopie des Zeichens, versetzt dahinter */
+  echo?: { dx: number; dy: number };
+  /** Buchstaben aus zwei parallelen Haarlinien (Abstand = weight) */
+  double?: boolean;
+  /** 3D-Tiefe: das Zeichen wird nach hinten (dx, dy) extrudiert. */
+  depth?: Depth;
+}
+
+interface Depth {
+  dx: number;
+  dy: number;
+  /**
+   * massiv: geschlossener Körper. glas: Rückseite scheint durch. kontur: Körper nur als Umriss.
+   * schichten: einzelne Scheiben statt Körper. verlauf: Seiten werden nach hinten dunkler.
+   * schatten: kein Körper, das Zeichen schwebt über seinem weichen Schatten.
+   */
+  mode: 'massiv' | 'glas' | 'kontur' | 'schichten' | 'verlauf' | 'schatten';
+  /** Größe der Rückseite (< 1 = Perspektive, sie läuft auf einen Fluchtpunkt zu) */
+  scale?: number;
+  /** Deckkraft der Seitenflächen im Header */
+  side?: number;
+  /** Anzahl Scheiben bei „schichten“ */
+  count?: number;
+}
+
+interface Stroke {
+  d: string;
+  w: number;
+  echo?: boolean;
+}
+
+const r = (n: number) => Math.round(n * 100) / 100;
+const rad = (deg: number) => (deg * Math.PI) / 180;
+
+function softC(b: Box, weight: number, open = 0, extendTo?: number): string {
+  const rc = Math.min(b.radius ?? 0, b.w / 2, b.h / 2);
+  const half = weight / 2;
+  const x1 = b.x + b.w - half;
+  const y1 = b.y + b.h;
+  return (
+    `M${r(x1 - open)} ${r(b.y)} H${r(b.x + rc)} A${rc} ${rc} 0 0 0 ${r(b.x)} ${r(b.y + rc)} ` +
+    `V${r(y1 - rc)} A${rc} ${rc} 0 0 0 ${r(b.x + rc)} ${r(y1)} H${r(extendTo ?? x1 - open)}`
+  );
+}
+
+function softS(b: Box, weight: number, open = 0): string {
+  const rs = Math.min(b.radius ?? 0, b.h / 4, b.w / 2);
+  const half = weight / 2;
+  const x0 = b.x;
+  const x1 = b.x + b.w;
+  const y0 = b.y;
+  const y1 = b.y + b.h;
+  const ym = b.y + b.h / 2;
+  return (
+    `M${r(x1 - half - open)} ${r(y0)} H${r(x0 + rs)} A${rs} ${rs} 0 0 0 ${r(x0)} ${r(y0 + rs)} ` +
+    `V${r(ym - rs)} A${rs} ${rs} 0 0 0 ${r(x0 + rs)} ${r(ym)} H${r(x1 - rs)} ` +
+    `A${rs} ${rs} 0 0 1 ${r(x1)} ${r(ym + rs)} V${r(y1 - rs)} A${rs} ${rs} 0 0 1 ${r(x1 - rs)} ${r(y1)} H${r(x0 + half + open)}`
+  );
+}
+
+/** Rundes C: Ellipsenbogen, offen nach rechts. */
+function roundC(b: Box, deg = 42): string {
+  const rx = b.w / 2;
+  const ry = b.h / 2;
+  const cx = b.x + rx;
+  const cy = b.y + ry;
+  const px = cx + rx * Math.cos(rad(deg));
+  return `M${r(px)} ${r(cy - ry * Math.sin(rad(deg)))} A${r(rx)} ${r(ry)} 0 1 0 ${r(px)} ${r(cy + ry * Math.sin(rad(deg)))}`;
+}
+
+/** Rundes S: zwei übereinanderliegende Ellipsenbögen. */
+function roundS(b: Box, deg = 32): string {
+  const rx = b.w / 2;
+  const ry = b.h / 4;
+  const cx = b.x + rx;
+  const ty = b.y + ry;
+  const by = b.y + 3 * ry;
+  const a = rad(deg);
+  return (
+    `M${r(cx + rx * Math.cos(a))} ${r(ty - ry * Math.sin(a))} ` +
+    `A${r(rx)} ${r(ry)} 0 1 0 ${r(cx)} ${r(ty + ry)} ` +
+    `A${r(rx)} ${r(ry)} 0 1 1 ${r(cx - rx * Math.cos(a))} ${r(by + ry * Math.sin(a))}`
+  );
+}
+
+function letterPaths(v: Variant): [string, string] {
+  if (v.style === 'round') return [roundC(v.c, v.angle?.c), roundS(v.s, v.angle?.s)];
+  return [
+    softC(v.c, v.weight, v.open, v.join ? v.s.x + Math.min(v.s.radius ?? 0, v.s.h / 4) : undefined),
+    softS(v.s, v.weight, v.open),
+  ];
+}
+
+const shift = (d: string, dx: number, dy: number) => `<g transform="translate(${dx} ${dy})">${d}</g>`;
+
+/** Quadratische Zeichenfläche um die geneigten Buchstaben herum. */
+function frame(v: Variant) {
+  const t = Math.tan(rad(v.slant));
+  const boxes = [v.c, v.s];
+  const off = v.echo ?? v.depth;
+  if (off) boxes.push(...[v.c, v.s].map((b) => ({ ...b, x: b.x + off.dx, y: b.y + off.dy })));
+  const minY = Math.min(...boxes.map((b) => b.y));
+  const maxY = Math.max(...boxes.map((b) => b.y + b.h));
+  const cy = (minY + maxY) / 2;
+  const xs = boxes.flatMap((b) =>
+    [
+      [b.x, b.y],
+      [b.x + b.w, b.y],
+      [b.x, b.y + b.h],
+      [b.x + b.w, b.y + b.h],
+    ].map(([x, y]) => x + t * (cy - y)),
+  );
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const pad = v.weight + 6;
+  const size = Math.max(maxX - minX, maxY - minY) + 2 * pad;
+  const mx = (minX + maxX) / 2;
+  return {
+    viewBox: `${r(mx - size / 2)} ${r(cy - size / 2)} ${r(size)} ${r(size)}`,
+    x: r(mx - size / 2),
+    y: r(cy - size / 2),
+    size: r(size),
+    minY,
+    maxY,
+    transform: `matrix(1 0 ${r(-t)} 1 ${r(t * cy)} 0)`,
+  };
+}
+
+const path = (d: string, color: string, width: number) =>
+  `<path d="${d}" fill="none" stroke="${color}" stroke-width="${r(width)}" stroke-linecap="square" stroke-linejoin="round"/>`;
+
+/**
+ * Zwischenschritte der Extrusion als SVG-Transformationen, der letzte ist die
+ * Rückseite. Mit scale < 1 schrumpfen sie zur Mitte hin (Perspektive).
+ */
+function layers(v: Variant): string[] {
+  const d = v.depth!;
+  const n = d.mode === 'schichten' ? (d.count ?? 3) : Math.max(2, Math.ceil(Math.hypot(d.dx, d.dy) / 0.35));
+  const cx = (Math.min(v.c.x, v.s.x) + Math.max(v.c.x + v.c.w, v.s.x + v.s.w)) / 2;
+  const cy = (Math.min(v.c.y, v.s.y) + Math.max(v.c.y + v.c.h, v.s.y + v.s.h)) / 2;
+  return Array.from({ length: n }, (_, i) => {
+    const f = (i + 1) / n;
+    const sc = 1 - f * (1 - (d.scale ?? 1));
+    const x = r(f * d.dx + cx * (1 - sc));
+    const y = r(f * d.dy + cy * (1 - sc));
+    return sc === 1 ? `translate(${x} ${y})` : `translate(${x} ${y}) scale(${r(sc)})`;
+  });
+}
+
+const place = (content: string, transform: string) => `<g transform="${transform}">${content}</g>`;
+const strokes = (ps: string[], color: string, width: number) => ps.map((d) => path(d, color, width)).join('');
+/** Kontur eines Strichs: heller breiter Strich, darüber dunkler in Originalbreite. */
+const ring = (ps: string[], width: number, hair: number) =>
+  strokes(ps, '#fff', width + 2 * hair) + strokes(ps, '#000', width);
+
+/**
+ * Umriss des ganzen Körpers (Vorderseite plus alle Schichten dahinter) als Maske:
+ * erst alle hellen, dann alle dunklen Striche.
+ */
+function bodyMask(v: Variant, ps: string[], width: number, hair: number): string {
+  const ls = layers(v);
+  const all = (color: string, w: number) =>
+    ls.map((tr) => place(strokes(ps, color, w), tr)).join('') + strokes(ps, color, w);
+  return all('#fff', width + 2 * hair) + all('#000', width);
+}
+
+const BLUR = (id: string, std: number) =>
+  `<filter id="${id}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="${std}"/></filter>`;
+
+/**
+ * Masken-Inhalt für die Kontur im Ladebildschirm: erst alle hellen Striche, dann
+ * alle dunklen, so verschmelzen Überschneidungen.
+ */
+function outlineMask(v: Variant, hair: number): string {
+  const [c, s] = letterPaths(v);
+  if (v.depth) {
+    const d = v.depth;
+    const ps = [c, s];
+    const back = layers(v).at(-1)!;
+    let out: string;
+    if (d.mode === 'schichten') {
+      // Jede Scheibe einzeln von hinten nach vorn, vordere verdecken hintere.
+      out = [...layers(v)]
+        .reverse()
+        .map((tr) => place(ring(ps, v.weight, hair), tr))
+        .join('');
+    } else if (d.mode === 'schatten') {
+      out = `<g filter="url(#blur)">${place(strokes(ps, '#8a8a8a', v.weight * 1.3), back)}</g>`;
+    } else {
+      out = bodyMask(v, ps, v.weight, hair);
+      // Glas: die Rückseite zeichnet sich durch den Körper hindurch ab.
+      if (d.mode === 'glas') out += place(ring(ps, v.weight, hair), back);
+    }
+    // Die Vorderseite liegt immer vorn.
+    return out + ring(ps, v.weight, hair);
+  }
+  let out = [c, s].map((d) => path(d, '#fff', v.weight + 2 * hair)).join('');
+  out += [c, s].map((d) => path(d, '#000', v.weight)).join('');
+  if (v.echo) out += shift([c, s].map((d) => path(d, '#fff', 1.6 * hair)).join(''), v.echo.dx, v.echo.dy);
+  return out;
+}
+
+/** Haarfeine Kontur wie im Ladebildschirm, als SVG für eine CSS-Maske. */
+function outlineSvg(v: Variant, color: string, hair = 0.7): string {
+  const f = frame(v);
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${f.viewBox}">` +
+    `<defs>${BLUR('blur', 1.6)}<mask id="m" maskUnits="userSpaceOnUse" x="${f.x}" y="${f.y}" width="${f.size}" height="${f.size}">` +
+    `<g transform="${f.transform}">${outlineMask(v, hair)}</g></mask></defs>` +
+    `<rect x="${f.x}" y="${f.y}" width="${f.size}" height="${f.size}" fill="${color}" mask="url(#m)"/></svg>`
+  );
+}
+
+const GRADIENT = [
+  { offset: 0.1, color: '#ffd59e' },
+  { offset: 0.38, color: '#ff9b8f' },
+  { offset: 0.66, color: '#e46fb0' },
+  { offset: 0.9, color: '#7b5be0' },
+];
+
+/** Gefülltes Zeichen mit Verlauf, wie das Logo im Header (Strich × 1,5). */
+function markSvg(v: Variant, id: string, factor = 1.5): string {
+  const f = frame(v);
+  const [c, s] = letterPaths(v);
+  const stops = GRADIENT.map((st) => `<stop offset="${st.offset}" stop-color="${st.color}"/>`).join('');
+  const grad = `<linearGradient id="${id}" x1="0" y1="${r(f.minY - 2)}" x2="0" y2="${r(f.maxY + 2)}" gradientUnits="userSpaceOnUse">${stops}</linearGradient>`;
+  let body: string;
+  let mask = '';
+  const w = v.weight * factor;
+  const front = strokes([c, s], `url(#${id})`, w);
+  if (v.depth) {
+    const d = v.depth;
+    const ps = [c, s];
+    const g = `url(#${id})`;
+    const backToFront = [...layers(v)].reverse();
+    const back = backToFront[0];
+    const body3d = (opacity: number) =>
+      `<g opacity="${opacity}">${backToFront.map((tr) => place(strokes(ps, g, w), tr)).join('')}</g>`;
+    const inSkew = (content: string) => `<g transform="${f.transform}">${content}</g>`;
+    if (d.mode === 'kontur') {
+      // Körper als feiner Umriss, Vorderseite gefüllt.
+      mask =
+        `<mask id="${id}-m" maskUnits="userSpaceOnUse" x="${f.x}" y="${f.y}" width="${f.size}" height="${f.size}">` +
+        `${inSkew(bodyMask(v, ps, w, 1))}</mask>`;
+      body =
+        `<rect x="${f.x}" y="${f.y}" width="${f.size}" height="${f.size}" fill="${g}" opacity="0.8" mask="url(#${id}-m)"/>` +
+        inSkew(front);
+    } else if (d.mode === 'glas') {
+      const line = place(strokes(ps, g, 0.9), back);
+      body = inSkew(`${body3d(d.side ?? 0.18)}<g opacity="0.75">${line}</g>${front}`);
+    } else if (d.mode === 'schichten') {
+      // Scheiben, nach hinten blasser; dunkle Fuge trennt sie voneinander.
+      const n = backToFront.length;
+      const slices = backToFront
+        .map(
+          (tr, k) =>
+            place(strokes(ps, '#14152a', w + 1.2) + `<g opacity="${r(0.3 + (0.5 * k) / n)}">${strokes(ps, g, w)}</g>`, tr),
+        )
+        .join('');
+      body = inSkew(slices + strokes(ps, '#14152a', w + 1.2) + front);
+    } else if (d.mode === 'verlauf') {
+      // Jede Schicht deckend, darüber Dunkel, das nach hinten zunimmt.
+      const n = backToFront.length;
+      const shaded = backToFront
+        .map((tr, k) => place(strokes(ps, g, w) + strokes(ps, `rgba(12,13,27,${r(0.85 * (1 - k / n))})`, w), tr))
+        .join('');
+      body = inSkew(shaded + front);
+    } else if (d.mode === 'schatten') {
+      mask = BLUR(`${id}-b`, 1.8);
+      body = inSkew(`<g filter="url(#${id}-b)" opacity="0.55">${place(strokes(ps, g, w * 1.1), back)}</g>${front}`);
+    } else {
+      body = inSkew(body3d(d.side ?? 0.4) + front);
+    }
+    return `<svg viewBox="${f.viewBox}" aria-hidden="true"><defs>${grad}${mask}</defs>${body}</svg>`;
+  }
+  if (v.double) {
+    // Zwei Haarlinien: Kontur eines Strichs der Breite „weight“.
+    mask =
+      `<mask id="${id}-m" maskUnits="userSpaceOnUse" x="${f.x}" y="${f.y}" width="${f.size}" height="${f.size}">` +
+      `<g transform="${f.transform}">${outlineMask(v, 1.1)}</g></mask>`;
+    body = `<rect x="${f.x}" y="${f.y}" width="${f.size}" height="${f.size}" fill="url(#${id})" mask="url(#${id}-m)"/>`;
+  } else {
+    let paths = [c, s].map((d) => path(d, `url(#${id})`, v.weight * factor)).join('');
+    if (v.echo) {
+      const ghost = [c, s].map((d) => path(d, `url(#${id})`, Math.max(0.9, v.weight * 0.4))).join('');
+      paths = `<g opacity="0.5">${shift(ghost, v.echo.dx, v.echo.dy)}</g>` + paths;
+    }
+    body = `<g transform="${f.transform}">${paths}</g>`;
+  }
+  return `<svg viewBox="${f.viewBox}" aria-hidden="true"><defs>${grad}${mask}</defs>${body}</svg>`;
+}
+
+const dataUrl = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+
+// Die vier Favoriten aus Runde 1
+const treppe = {
+  style: 'soft',
+  weight: 2.8,
+  slant: 10,
+  c: { x: 0, y: 0, w: 33, h: 30, radius: 7.5 },
+  s: { x: 41, y: 10, w: 33, h: 30, radius: 7.5 },
+} as const;
+const haarfein = {
+  style: 'soft',
+  weight: 1.4,
+  slant: 8,
+  c: { x: 0, y: 0, w: 36, h: 30, radius: 9 },
+  s: { x: 43, y: 8, w: 36, h: 30, radius: 9 },
+} as const;
+const kursiv = {
+  style: 'soft',
+  weight: 2.8,
+  slant: 20,
+  c: { x: 0, y: 0, w: 28, h: 32, radius: 10 },
+  s: { x: 33, y: 13, w: 28, h: 32, radius: 10 },
+} as const;
+
+const runde2: { title: string; intro: string; variants: Variant[] }[] = [
+  {
+    title: '1 · Treppe',
+    intro: 'Die bisherigen Buchstaben, S ein Drittel tiefer. Neu: offener, mit Echo, ineinander geschoben.',
+    variants: [
+      { id: '1', name: 'Treppe', note: 'Original aus Runde 1.', ...treppe },
+      { id: '1a', name: 'Offen', note: 'Arme von C und S gekürzt. Luftiger, die Buchstaben atmen.', ...treppe, open: 8 },
+      {
+        id: '1b',
+        name: 'Echo',
+        note: 'Eine feine zweite Linie folgt versetzt dahinter. Nimmt die Doppel-Ringe von früher auf.',
+        ...treppe,
+        echo: { dx: 3.5, dy: 3.5 },
+      },
+      {
+        id: '1c',
+        name: 'Verschränkt',
+        note: 'Das S rückt in die Öffnung des C. Kompakter, wirkt wie ein Zeichen statt zwei Buchstaben.',
+        ...treppe,
+        c: { x: 0, y: 0, w: 26, h: 30, radius: 7.5 },
+        s: { x: 23, y: 9, w: 33, h: 30, radius: 7.5 },
+      },
+    ],
+  },
+  {
+    title: '6 · Haarfein',
+    intro: 'Halbe Strichstärke, ruhig. Neu: Doppellinie, weiter gestaffelt, hoch und schmal.',
+    variants: [
+      { id: '6', name: 'Haarfein', note: 'Original aus Runde 1.', ...haarfein },
+      {
+        id: '6a',
+        name: 'Doppellinie',
+        note: 'Jeder Buchstabe aus zwei parallelen Haarlinien, auch im Header.',
+        ...haarfein,
+        weight: 3.2,
+        double: true,
+      },
+      {
+        id: '6b',
+        name: 'Weit gestaffelt',
+        note: 'Flachere, breitere Buchstaben, S einen halben Schritt tiefer, kaum geneigt.',
+        ...haarfein,
+        weight: 1.2,
+        slant: 6,
+        c: { x: 0, y: 0, w: 38, h: 28, radius: 8 },
+        s: { x: 46, y: 14, w: 38, h: 28, radius: 8 },
+      },
+      {
+        id: '6c',
+        name: 'Haarfein, hoch',
+        note: 'Schlanke, hohe Buchstaben mit 12° Neigung. Fein und gestreckt.',
+        ...haarfein,
+        slant: 12,
+        c: { x: 0, y: 0, w: 24, h: 40, radius: 8 },
+        s: { x: 31, y: 12, w: 24, h: 40, radius: 8 },
+      },
+    ],
+  },
+  {
+    title: '10 · Stark kursiv',
+    intro: '20° Neigung, eng. Neu: in einem Zug, rund, in die Breite gezogen.',
+    variants: [
+      { id: '10', name: 'Stark kursiv', note: 'Original aus Runde 1.', ...kursiv },
+      {
+        id: '10a',
+        name: 'Kursiv, durchgezogen',
+        note: 'Der untere Arm des C läuft in den Mittelstrich des S. Wie in einem Zug geschrieben.',
+        ...kursiv,
+        join: true,
+        s: { x: 32, y: 16, w: 28, h: 32, radius: 10 },
+      },
+      {
+        id: '10b',
+        name: 'Kursiv, rund',
+        note: 'Runde Bögen mit 20° Neigung. Am nächsten an Handschrift.',
+        style: 'round',
+        weight: 2.8,
+        slant: 20,
+        c: { x: 0, y: 0, w: 28, h: 34 },
+        s: { x: 31, y: 13, w: 24, h: 34 },
+      },
+      {
+        id: '10c',
+        name: 'Gestreckt',
+        note: 'Breite, flache Buchstaben mit 22° Neigung. Wirkt nach vorne gerichtet.',
+        ...kursiv,
+        weight: 2.6,
+        slant: 22,
+        c: { x: 0, y: 0, w: 40, h: 26, radius: 9 },
+        s: { x: 46, y: 10, w: 40, h: 26, radius: 9 },
+      },
+    ],
+  },
+];
+
+// Runde 3: die drei Ausgangsvarianten mit Tiefe, statt Echo ein Körper.
+const tiefe = (
+  base: Omit<Variant, 'id' | 'name' | 'note'>,
+  no: string,
+  d: { dx: number; dy: number },
+  deep: { dx: number; dy: number },
+): Variant[] => [
+  {
+    id: `${no}d`,
+    name: '3D massiv',
+    note: 'Das Zeichen bekommt einen geschlossenen Körper nach hinten unten. Im Ladebildschirm: Umriss des Körpers plus Vorderseite.',
+    ...base,
+    depth: { ...d, mode: 'massiv' },
+  },
+  {
+    id: `${no}e`,
+    name: '3D Glas',
+    note: 'Wie massiv, aber durchscheinend: die Rückseite zeichnet sich als feine Linie ab.',
+    ...base,
+    depth: { ...d, mode: 'glas' },
+  },
+  {
+    id: `${no}f`,
+    name: '3D Kontur, tief',
+    note: 'Mehr Tiefe, der Körper nur als feiner Umriss. Im Header am nächsten am Echo.',
+    ...base,
+    depth: { ...deep, mode: 'kontur' },
+  },
+];
+
+const runde3: { title: string; intro: string; variants: Variant[] }[] = [
+  {
+    title: '1 · Treppe in 3D',
+    intro: 'Mit dem Echo (1b) zum Vergleich.',
+    variants: [
+      { id: '1', name: 'Treppe', note: 'Ausgangsvariante.', ...treppe },
+      { id: '1b', name: 'Echo', note: 'Aus Runde 2, zum Vergleich.', ...treppe, echo: { dx: 3.5, dy: 3.5 } },
+      ...tiefe(treppe, '1', { dx: 3.5, dy: 3.5 }, { dx: 6, dy: 5.5 }),
+    ],
+  },
+  {
+    title: '6 · Haarfein in 3D',
+    intro: 'Die feinen Striche werden zu schmalen Bändern.',
+    variants: [
+      { id: '6', name: 'Haarfein', note: 'Ausgangsvariante.', ...haarfein },
+      ...tiefe(haarfein, '6', { dx: 3, dy: 3 }, { dx: 5.5, dy: 5 }),
+    ],
+  },
+  {
+    title: '10 · Stark kursiv in 3D',
+    intro: 'Die Tiefe folgt der Neigung und verstärkt die Bewegung nach vorne.',
+    variants: [
+      { id: '10', name: 'Stark kursiv', note: 'Ausgangsvariante.', ...kursiv },
+      ...tiefe(kursiv, '10', { dx: 3.5, dy: 3.5 }, { dx: 6, dy: 5.5 }),
+    ],
+  },
+];
+
+const toCards = (round: string, groups: { title: string; intro: string; variants: Variant[] }[]) =>
+  groups.map((g) => ({
+    ...g,
+    cards: g.variants.map((v) => ({
+      ...v,
+      outline: dataUrl(outlineSvg(v, '#212020')),
+      outlineMask: dataUrl(outlineSvg(v, '#fff')),
+      mark: markSvg(v, `r${round}-${v.id}`),
+    })),
+  }));
+
+// Runde 4: weitere Arten, Stark kursiv räumlich darzustellen. 10d und 10e zum Vergleich.
+const runde4: { title: string; intro: string; variants: Variant[] }[] = [
+  {
+    title: '10 · Zum Vergleich',
+    intro: 'Deine beiden Favoriten aus Runde 3.',
+    variants: [
+      { id: '10d', name: '3D massiv', note: 'Aus Runde 3.', ...kursiv, depth: { dx: 3.5, dy: 3.5, mode: 'massiv' } },
+      { id: '10e', name: '3D Glas', note: 'Aus Runde 3.', ...kursiv, depth: { dx: 3.5, dy: 3.5, mode: 'glas' } },
+      {
+        id: '10g',
+        name: 'Halbglas',
+        note: 'Genau dazwischen: Seiten halb so kräftig wie massiv, die Rückseite bleibt sichtbar.',
+        ...kursiv,
+        depth: { dx: 3.5, dy: 3.5, mode: 'glas', side: 0.3 },
+      },
+    ],
+  },
+  {
+    title: '10 · Neue 3D-Ideen',
+    intro: 'Andere Arten, Tiefe zu zeigen. Im Ladebildschirm unterscheiden sie sich teils nur leicht, im Header deutlicher.',
+    variants: [
+      {
+        id: '10h',
+        name: 'Perspektive',
+        note: 'Die Rückseite ist kleiner und läuft auf einen Fluchtpunkt zu. Wirkt räumlicher als eine gerade Extrusion.',
+        ...kursiv,
+        depth: { dx: 4, dy: 4, mode: 'massiv', scale: 0.86 },
+      },
+      {
+        id: '10i',
+        name: 'Tiefenverlauf',
+        note: 'Der Körper ist geschlossen, wird aber nach hinten dunkler. Wie von vorne beleuchtet.',
+        ...kursiv,
+        depth: { dx: 4, dy: 4, mode: 'verlauf' },
+      },
+      {
+        id: '10j',
+        name: 'Schichten',
+        note: 'Drei Scheiben hintereinander statt eines Körpers, nach hinten blasser.',
+        ...kursiv,
+        depth: { dx: 6, dy: 6, mode: 'schichten', count: 3 },
+      },
+      {
+        id: '10k',
+        name: 'Schwebend',
+        note: 'Kein Körper: das Zeichen schwebt über seinem weichen Schatten.',
+        ...kursiv,
+        depth: { dx: 3, dy: 5, mode: 'schatten' },
+      },
+      {
+        id: '10l',
+        name: 'Von unten',
+        note: 'Die Tiefe geht nach oben links. Man sieht Ober- und Unterkante, das Zeichen wirkt erhaben.',
+        ...kursiv,
+        depth: { dx: -3.5, dy: -3.5, mode: 'massiv' },
+      },
+      {
+        id: '10m',
+        name: 'Perspektive, Glas',
+        note: 'Fluchtpunkt-Perspektive mit durchscheinendem Körper.',
+        ...kursiv,
+        depth: { dx: 4, dy: 4, mode: 'glas', scale: 0.86, side: 0.25 },
+      },
+    ],
+  },
+];
+
+const rounds = [
+  { title: 'Runde 4 · Weitere 3D-Ideen', cardGroups: toCards('4', runde4) },
+  { title: 'Runde 3 · 3D', cardGroups: toCards('3', runde3) },
+  { title: 'Runde 2 · ohne Rund', cardGroups: toCards('2', runde2) },
+];
+---
+
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Entwurf: CS-Zeichen ohne Ringe, Runde 4</title>
+  </head>
+  <body>
+    <header>
+      <h1>CS-Zeichen ohne Ringe · Runde 4</h1>
+      <p>
+        Neue Arten, Stark kursiv (10) räumlich darzustellen, mit 10d und 10e zum Vergleich. Runde 3 und 2 stehen darunter.
+        Oben läuft die Animation des Ladebildschirms, unten das gefüllte Zeichen in Header-Größe. Klick auf eine
+        Karte spielt sie im Vollbild ab.
+      </p>
+    </header>
+
+    {
+      rounds.map((round) => (
+        <>
+          <h2 class="round">{round.title}</h2>
+          {round.cardGroups.map((g) => (
+        <section>
+          <h2>{g.title}</h2>
+          <p class="intro">{g.intro}</p>
+          <div class="grid">
+            {g.cards.map((c) => (
+              <button
+                class:list={['card', { original: !/[a-z]$/.test(c.id) }]}
+                type="button"
+                data-outline={c.outline}
+                data-outline-mask={c.outlineMask}
+                style={`--cs-outline: ${c.outline}; --cs-outline-mask: ${c.outlineMask}`}
+              >
+                <div class="stage">
+                  <div class="logo">
+                    <div class="glow" />
+                    <div class="line" />
+                  </div>
+                </div>
+                <div class="meta">
+                  <span class="small-mark" set:html={c.mark} />
+                  <span class="text">
+                    <span class="title">
+                      <span class="no">{c.id}</span> {c.name}
+                    </span>
+                    <span class="note">{c.note}</span>
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+          ))}
+        </>
+      ))
+    }
+
+    <div class="full" data-full hidden>
+      <div class="logo full-logo" data-full-logo>
+        <div class="glow"></div>
+        <div class="line"></div>
+      </div>
+    </div>
+  </body>
+</html>
+
+<style is:global>
+  body {
+    margin: 0;
+    padding: 2.5rem 2rem 4rem;
+    color: #d9d6f0;
+    font: 15px/1.5 system-ui, sans-serif;
+    background: #0f1020;
+  }
+
+  header {
+    max-width: 52rem;
+  }
+
+  header p,
+  .intro {
+    margin: 0.25rem 0 0;
+    color: #8f8bb0;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 600;
+  }
+
+  h2.round {
+    margin: 3.5rem 0 -1rem;
+    padding-top: 1.5rem;
+    font-size: 1.15rem;
+    border-top: 1px solid #262543;
+  }
+
+  h2 {
+    margin: 3rem 0 0;
+    font-size: 1rem;
+    font-weight: 600;
+    color: #f4f1ff;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: 1.25rem;
+    margin-top: 1rem;
+  }
+
+  .card {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    background: none;
+    border: 1px solid #262543;
+    border-radius: 12px;
+    overflow: hidden;
+    cursor: pointer;
+  }
+
+  .card.original {
+    border-style: dashed;
+  }
+
+  .card:hover,
+  .card:focus-visible {
+    border-color: #4a4675;
+    outline: none;
+  }
+
+  .stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 4 / 3;
+    background: linear-gradient(189deg, #1f1f38 0.55%, #18182d 30.38%, #111222 65.19%, #0c0d1b 100%);
+  }
+
+  .stage .logo {
+    width: 62%;
+  }
+
+  .meta {
+    display: flex;
+    flex: 1;
+    gap: 0.9rem;
+    align-items: center;
+    padding: 0.85rem 1rem 1rem;
+    background: #14152a;
+  }
+
+  .small-mark svg {
+    display: block;
+    width: 2.75rem;
+    height: 2.75rem;
+    overflow: visible;
+  }
+
+  .text {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .title {
+    font-weight: 600;
+    color: #f4f1ff;
+  }
+
+  .no {
+    margin-right: 0.2rem;
+    color: #8f8bb0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .note {
+    font-size: 0.82rem;
+    color: #8f8bb0;
+  }
+
+  /* Gleiche Animation wie src/components/Intro.astro */
+  .logo {
+    position: relative;
+    aspect-ratio: 1;
+  }
+
+  .glow {
+    position: absolute;
+    inset: 0;
+    background: var(--cs-outline) center / contain no-repeat;
+    filter: drop-shadow(0 0 6px #38365d);
+    animation: cs-glow 2.15s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite both;
+  }
+
+  .line {
+    position: absolute;
+    inset: 0;
+    isolation: isolate;
+    background: #1f1f38;
+    -webkit-mask: var(--cs-outline-mask) center / contain no-repeat;
+    mask: var(--cs-outline-mask) center / contain no-repeat;
+    animation: cs-tone 2.15s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite both;
+  }
+
+  .line::after {
+    content: '';
+    position: absolute;
+    top: -40%;
+    left: -40%;
+    z-index: -1;
+    width: 25%;
+    height: 60%;
+    background: linear-gradient(232deg, #ffb2c6 20%, #988bd0 70%);
+    filter: blur(5px);
+    transform: skew(-45deg, 45deg);
+    animation: cs-sweep 2.15s cubic-bezier(0.77, 0, 0.175, 1) infinite both;
+  }
+
+  .full {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(189deg, #1f1f38 0.55%, #18182d 30.38%, #111222 65.19%, #0c0d1b 100%);
+    cursor: pointer;
+  }
+
+  .full[hidden] {
+    display: none;
+  }
+
+  .full-logo {
+    width: clamp(140px, 9vw, 200px);
+  }
+
+  @keyframes cs-glow {
+    0%,
+    22% {
+      opacity: 0.2;
+    }
+    42% {
+      opacity: 1;
+    }
+    92%,
+    100% {
+      opacity: 0.2;
+    }
+  }
+
+  @keyframes cs-tone {
+    0%,
+    22% {
+      background: #1f1f38;
+    }
+    42% {
+      background: #38365d;
+    }
+    92%,
+    100% {
+      background: #1f1f38;
+    }
+  }
+
+  @keyframes cs-sweep {
+    0% {
+      top: -40%;
+      left: -40%;
+    }
+    92%,
+    100% {
+      top: 80%;
+      left: 105%;
+    }
+  }
+</style>
+
+<script>
+  const full = document.querySelector<HTMLElement>('[data-full]')!;
+  const logo = document.querySelector<HTMLElement>('[data-full-logo]')!;
+  const ease = 'cubic-bezier(0.455, 0.03, 0.515, 0.955)';
+  let timer = 0;
+  let running: Animation[] = [];
+
+  const close = () => {
+    clearTimeout(timer);
+    running.forEach((a) => a.cancel());
+    running = [];
+    full.hidden = true;
+  };
+
+  document.querySelectorAll<HTMLElement>('.card').forEach((card) => {
+    card.addEventListener('click', () => {
+      close();
+      full.style.setProperty('--cs-outline', card.dataset.outline!);
+      full.style.setProperty('--cs-outline-mask', card.dataset.outlineMask!);
+      full.hidden = false;
+      // Wie auf der echten Seite: zwei Takte, dann erst Zeichen, dann Fläche aus.
+      timer = window.setTimeout(() => {
+        running = [
+          logo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900, easing: ease, fill: 'forwards' }),
+          full.animate([{ opacity: 1 }, { opacity: 0 }], {
+            duration: 1200,
+            delay: 1030,
+            easing: 'ease-in-out',
+            fill: 'forwards',
+          }),
+        ];
+        running[1].finished.then(close, () => {});
+      }, 4300);
+    });
+  });
+
+  full.addEventListener('click', close);
+</script>

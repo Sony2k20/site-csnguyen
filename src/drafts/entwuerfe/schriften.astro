@@ -1,0 +1,244 @@
+---
+// Entwurfsseite: Schriften für den Namenszug im Vergleich, ohne Animation.
+// Alle Schriften frei (OFL) und lokal über @fontsource eingebunden. Nicht verlinkt.
+import '@fontsource/mr-dafoe';
+import '@fontsource/yellowtail';
+import '@fontsource/kaushan-script';
+import '@fontsource/damion';
+import '@fontsource/marck-script';
+import '@fontsource/satisfy';
+import '@fontsource/norican';
+import '@fontsource/cookie';
+import '@fontsource/yesteryear';
+import '@fontsource/grand-hotel';
+import '@fontsource/kolker-brush';
+import '@fontsource/style-script';
+import '@fontsource/sedgwick-ave';
+import '@fontsource/courgette';
+import '@fontsource/caramel';
+import '@fontsource/homemade-apple';
+import '@fontsource/kristi';
+import '@fontsource/mrs-sheppards';
+import '@fontsource/nothing-you-could-do';
+import '@fontsource/meddon';
+import '@fontsource/vujahday-script';
+import '@fontsource/updock';
+import '@fontsource/allison';
+import '@fontsource/licorice';
+import '@fontsource/arizonia';
+import '@fontsource/playball';
+import '@fontsource/niconne';
+import '@fontsource/italianno';
+import '@fontsource/rouge-script';
+import '@fontsource/petit-formal-script';
+import '@fontsource/bonheur-royale';
+import '@fontsource/carattere';
+import '@fontsource/lavishly-yours';
+import '@fontsource/moon-dance';
+import '@fontsource/the-nautigal';
+import '@fontsource/windsong';
+import '@fontsource/inspiration';
+import '@fontsource/waterfall';
+import '@fontsource/imperial-script';
+import '@fontsource/dancing-script/700.css';
+
+const NAME = 'Cong Son Nguyen';
+
+interface Font {
+  family: string;
+  weight?: number;
+  note?: string;
+}
+
+const groups: { title: string; intro: string; fonts: Font[] }[] = [
+  {
+    title: 'Kräftiger Pinsel, wie Mr Dafoe',
+    intro: 'Selbstbewusst, mit Druck im Strich. Wirkt groß im Ladebildschirm am stärksten.',
+    fonts: [
+      { family: 'Mr Dafoe', note: 'deine bisherige Wahl' },
+      { family: 'Yellowtail' },
+      { family: 'Kaushan Script' },
+      { family: 'Damion' },
+      { family: 'Marck Script' },
+      { family: 'Satisfy' },
+      { family: 'Norican' },
+      { family: 'Cookie' },
+      { family: 'Yesteryear' },
+      { family: 'Grand Hotel' },
+      { family: 'Kolker Brush' },
+      { family: 'Style Script' },
+      { family: 'Dancing Script', weight: 700 },
+      { family: 'Sedgwick Ave' },
+    ],
+  },
+  {
+    title: 'Locker handgeschrieben',
+    intro: 'Persönlicher, wie mit Stift geschrieben.',
+    fonts: [
+      { family: 'Courgette' },
+      { family: 'Caramel' },
+      { family: 'Homemade Apple' },
+      { family: 'Kristi' },
+      { family: 'Mrs Sheppards' },
+      { family: 'Nothing You Could Do' },
+      { family: 'Meddon' },
+      { family: 'Vujahday Script' },
+      { family: 'Updock' },
+    ],
+  },
+  {
+    title: 'Fein und elegant',
+    intro: 'Dünner, ruhiger, eher festlich. Brauchen mehr Größe, wirken dafür sehr edel.',
+    fonts: [
+      { family: 'Allison' },
+      { family: 'Licorice' },
+      { family: 'Arizonia' },
+      { family: 'Playball' },
+      { family: 'Niconne' },
+      { family: 'Italianno' },
+      { family: 'Rouge Script' },
+      { family: 'Petit Formal Script' },
+      { family: 'Bonheur Royale' },
+      { family: 'Carattere' },
+      { family: 'Lavishly Yours' },
+      { family: 'Moon Dance' },
+      { family: 'The Nautigal' },
+      { family: 'WindSong' },
+      { family: 'Inspiration' },
+      { family: 'Waterfall' },
+      { family: 'Imperial Script' },
+    ],
+  },
+];
+
+let counter = 0;
+const numbered = groups.map((g) => ({ ...g, fonts: g.fonts.map((f) => ({ ...f, no: ++counter })) }));
+---
+
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Entwurf: Schriften für den Namen</title>
+  </head>
+  <body>
+    <header>
+      <h1>Schriften für den Namenszug</h1>
+      <p>{counter} freie Schriften, ohne Animation. Links hell auf dunkel wie im Ladebildschirm, rechts dunkel auf hell.</p>
+    </header>
+
+    {
+      numbered.map((g) => (
+        <section>
+          <h2>{g.title}</h2>
+          <p class="intro">{g.intro}</p>
+          {g.fonts.map((f) => (
+            <article>
+              <div class="label">
+                <span class="no">{f.no}</span>
+                <span class="name">{f.family}</span>
+                {f.note && <span class="note">{f.note}</span>}
+              </div>
+              <div class="dark" style={`font-family: '${f.family}'; font-weight: ${f.weight ?? 400}`}>
+                {NAME}
+              </div>
+              <div class="light" style={`font-family: '${f.family}'; font-weight: ${f.weight ?? 400}`}>
+                {NAME}
+              </div>
+            </article>
+          ))}
+        </section>
+      ))
+    }
+  </body>
+</html>
+
+<style>
+  :global(body) {
+    margin: 0;
+    padding: 2.5rem 2rem 4rem;
+    color: #d9d6f0;
+    font: 15px/1.5 system-ui, sans-serif;
+    background: #0f1020;
+  }
+
+  header p,
+  .intro {
+    margin: 0.25rem 0 0;
+    color: #8f8bb0;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 600;
+  }
+
+  h2 {
+    margin: 3rem 0 0;
+    font-size: 1rem;
+    font-weight: 600;
+    color: #f4f1ff;
+  }
+
+  article {
+    display: grid;
+    grid-template-columns: 11rem 1fr 1fr;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 1rem;
+  }
+
+  .label {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .no {
+    font-size: 0.75rem;
+    color: #8f8bb0;
+  }
+
+  .name {
+    font-weight: 600;
+    color: #f4f1ff;
+  }
+
+  .note {
+    font-size: 0.75rem;
+    color: #ff9b8f;
+  }
+
+  .dark,
+  .light {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 6.5rem;
+    padding: 0.5rem 1rem;
+    border-radius: 10px;
+    font-size: clamp(2rem, 3.4vw, 3.4rem);
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .dark {
+    color: #f2eefc;
+    background: linear-gradient(189deg, #1f1f38, #111222);
+    border: 1px solid #262543;
+  }
+
+  .light {
+    color: #3f3a37;
+    background: linear-gradient(90deg, #ece8f2, #f6f3f8 50%, #e9e4f0);
+  }
+
+  @media (max-width: 900px) {
+    article {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

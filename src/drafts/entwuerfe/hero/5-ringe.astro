@@ -1,0 +1,135 @@
+---
+// Entwurf 5: Ringe. Kupferringe steigen am unteren Rand auf, der Name steht darüber.
+import '@fontsource-variable/hanken-grotesk';
+import HeroDraft from './_lib/HeroDraft.astro';
+---
+
+<HeroDraft
+  slug="5-ringe"
+  night={['#2a1a12', '#1f130d', '#150d09', '#0d0806']}
+  lit="#52301d"
+  light={['#ffe6c4', '#c8683a']}
+  ink="#fff2e2"
+  accent="#ffcf9a"
+  onAccent="#1c0e06"
+  logo={['#fff0d8', '#ffc88d', '#c9713f', '#703015']}
+>
+  <canvas data-art aria-hidden="true"></canvas>
+  <main class="r">
+    <h1 class="r__name"><span data-in="word">Cong</span> <span data-in="word">Son</span> <span data-in="word">Nguyen</span></h1>
+    <p class="r__role" data-in="ui">Software Engineer in Dresden, frei für Projekte ab&nbsp;Q1&nbsp;2027. Ich&nbsp;baue Anwendungen und die Plattformen, auf denen sie laufen.</p>
+    <div class="actions" data-in="ui">
+      <a class="btn" href="mailto:hallo@csnguyen.de">Projekt anfragen</a>
+      <a class="link" href="/#projekte">Projekte ansehen</a>
+    </div>
+  </main>
+</HeroDraft>
+
+<script>
+  import { createShader, rgb } from './_lib/gl';
+  import { ringeFrag } from './_lib/ringe.frag';
+  import { contentWidth, enterUi, fitText, loop, pointer, stage } from './_lib/stage';
+
+  const canvas = document.querySelector<HTMLCanvasElement>('[data-art]')!;
+  const name = document.querySelector<HTMLElement>('.r__name')!;
+  const main = document.querySelector<HTMLElement>('.r')!;
+  const shader = createShader(canvas, ringeFrag);
+  const rings = Array.from({ length: 10 }, () => ({ scale: 1, alpha: 0, turn: 0, light: 1 }));
+  const state = { light: 0.2, beam: 0 };
+
+  function layout() {
+    fitText(name, Math.min(contentWidth(), innerWidth * 0.86));
+    if (!shader) return;
+    shader.fit();
+    shader.set('uDpr', shader.dpr);
+    const [w, h] = [canvas.clientWidth, canvas.clientHeight];
+    // Der Halbkreis beginnt knapp unter den Buttons und läuft unten aus dem Bild.
+    const top = main.offsetTop + main.offsetHeight + Math.max(26, h * 0.04);
+    const radius = Math.max(w * 0.36, (h - top) * 1.06);
+    shader.set('uCenter', [w / 2, top + radius]);
+    shader.set('uRadius', radius);
+  }
+
+  if (shader) {
+    shader.set('uBg', rgb('#0d0806'));
+    layout();
+    document.fonts.ready.then(layout);
+    new ResizeObserver(layout).observe(canvas);
+    loop(canvas, (time) => {
+      shader.set('uTime', time);
+      shader.set('uLight', state.light);
+      shader.set('uBeam', state.beam + Math.sin(time * 0.22) * 0.16);
+      shader.set('uPointer', [pointer.x, pointer.y]);
+      shader.set('uRing', rings.flatMap((r) => [r.scale, r.alpha, r.turn, r.light]), 4);
+      shader.draw();
+    });
+  }
+
+  stage(document.fonts.load('800 100px "Hanken Grotesk Variable"'), (tl) => {
+    rings.forEach((r, i) => {
+      const at = (9 - i) * 0.07;
+      tl.fromTo(r, { scale: 2.6 + i * 0.12 }, { scale: 1, duration: 1.5, ease: 'expo.out' }, at);
+      tl.fromTo(r, { alpha: 0 }, { alpha: 1, duration: 0.5, ease: 'power1.out' }, at);
+      tl.fromTo(r, { turn: (i % 2 ? 1 : -1) * (1.3 + i * 0.16) }, { turn: 0, duration: 2.3, ease: 'power4.out' }, at);
+    });
+    tl.fromTo(state, { light: 0.16 }, { light: 1, duration: 1.4, ease: 'power2.inOut' }, 0.8);
+    tl.fromTo(
+      '[data-in="word"]',
+      { autoAlpha: 0, yPercent: 35 },
+      { autoAlpha: 1, yPercent: 0, duration: 1, ease: 'expo.out', stagger: 0.14 },
+      1.0,
+    );
+    enterUi(tl, 1.75);
+  });
+</script>
+
+<style>
+  :global(.hero-5-ringe) {
+    font-family: 'Hanken Grotesk Variable', sans-serif;
+  }
+
+  .r {
+    position: absolute;
+    top: clamp(84px, 12vh, 124px);
+    right: var(--edge);
+    left: var(--edge);
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .r__name {
+    width: max-content;
+    font-weight: 800;
+    line-height: 0.92;
+    letter-spacing: -0.045em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .r__name span {
+    display: inline-block;
+  }
+
+  .r__role {
+    max-width: 33em;
+    margin: clamp(14px, 2.4vh, 24px) 0 clamp(16px, 2.8vh, 28px) !important;
+    font-size: 19px;
+  }
+
+  @media (max-width: 720px) {
+    .r {
+      top: 84px;
+    }
+
+    .r__name span:last-child {
+      display: block;
+    }
+
+    .r__role {
+      font-size: 16px;
+    }
+  }
+</style>
