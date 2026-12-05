@@ -1,0 +1,13 @@
+{
+  "name": "portrait-tool",
+  "private": true,
+  "description": "Porträt für den Hero vorbereiten: freistellen, Ränder bereinigen, Tiefe schätzen",
+  "type": "module",
+  "scripts": {
+    "portrait": "node portrait.mjs"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "sharp": "^0.35.6"
+  }
+}

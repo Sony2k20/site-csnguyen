@@ -51,6 +51,11 @@
         "@types/three"
       ],
       "enabled": false
+    },
+    {
+      "description": "Werkzeuge in tools/ laufen nur lokal und kommen nicht ins Image: keine Updates, sonst deployt jeder Merge umsonst",
+      "matchFileNames": ["tools/**"],
+      "enabled": false
     }
   ]
 }

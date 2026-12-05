@@ -4,3 +4,6 @@ dist/
 .env
 .env.*
 .DS_Store
+
+# Ergebnisse von tools/portrait (Fotos, gehören nicht ins Repo)
+tools/portrait/out/
